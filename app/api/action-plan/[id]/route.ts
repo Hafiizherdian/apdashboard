@@ -32,7 +32,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       "regional_id",
       "no_action_plan", "perwakilan_agen", "brand", "nama_program",
       "jenis_program", "lokasi_program", "tgl_mulai", "tgl_selesai",
-      "ditujukan_kepada", "lama_program_hari", "total_biaya",
+      "ditujukan_kepada", "tembusan", "lama_program_hari", "total_biaya",
       "uraian", "LatarBelakang", "Objektif", "Mekanisme",
       "TargetProgram", "TargetEvent", "DataDistribusi", "anggaranBiaya",
       "thl", "barangPromo", "brandjln", "tbyd", "transfer", "analisa",
