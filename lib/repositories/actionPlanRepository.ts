@@ -45,6 +45,7 @@ export interface ActionPlanDetail extends ActionPlanListItem {
   Objektif: string | null;
   Mekanisme: string | null;
   mekanismeDetail: MekanismeSheet | null;
+  tabelKustom: Record<string, unknown> | null;
   evaluasiDetail: EvaluasiSheet | null;
   statusOverride: string | null; // null = gak ada override; "Dibatalkan" = override manual
   perpanjangan: PerpanjanganRow[];
@@ -446,6 +447,7 @@ export async function getActionPlanById(id: number): Promise<ActionPlanDetail | 
     Objektif: h.objektif,
     Mekanisme: h.mekanisme,
     mekanismeDetail: parseJsonbColumn<MekanismeSheet>(h.mekanisme_detail),
+    tabelKustom: parseJsonbColumn<Record<string, unknown>>(h.tabel_kustom),
     evaluasiDetail: parseJsonbColumn<EvaluasiSheet>(h.evaluasi_detail),
     created_at: h.created_at,
     statusOverride: h.status_override,
@@ -704,6 +706,13 @@ export async function updateActionPlanFull(
     if ("mekanismeDetail" in data) {
       setClauses.push(`mekanisme_detail = $${idx}`);
       values.push(data.mekanismeDetail ? JSON.stringify(data.mekanismeDetail) : null);
+      idx++;
+    }
+
+    // tabelKustom (JSONB): nama/sembunyi/tambahan kolom tabel
+    if ("tabelKustom" in data) {
+      setClauses.push(`tabel_kustom = $${idx}`);
+      values.push(data.tabelKustom ? JSON.stringify(data.tabelKustom) : null);
       idx++;
     }
 

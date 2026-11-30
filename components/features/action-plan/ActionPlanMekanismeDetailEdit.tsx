@@ -426,7 +426,9 @@ function EditableMiniTable({
                   />
                 </th>
               ))}
-              <th style={{ ...cellBase, background: C.green, borderColor: C.greenBorder, width: 28 }} />
+              <th style={{ ...cellBase, background: C.green, borderColor: C.greenBorder, width: 28, textAlign: "center" }}>
+                <button type="button" title="Tambah kolom" aria-label="Tambah kolom" onClick={() => onInsertColumn(colCount)} style={{ border: "none", background: "transparent", cursor: "pointer", fontWeight: 700, fontSize: 18, color: "#000", padding: "2px 6px" }}>+</button>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -489,7 +491,7 @@ function EditableMiniTable({
           )}
         </table>
       </div>
-      {buttons}
+      <AddRowButton onClick={onAddRow} />
     </div>
   );
 }

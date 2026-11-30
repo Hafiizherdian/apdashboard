@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useEffect } from "react";
+import { FlexTable, MobileColumnEditor, type FlexColumn, type TableConfig } from "@/components/features/action-plan/FlexTable";
 import ActionPlanMekanismeDetailEdit from "@/components/features/action-plan/ActionPlanMekanismeDetailEdit";
 import {
   MobileCardList,
@@ -425,8 +426,91 @@ export default function ExcelReplicaBody({
     setEditForm((f: any) => {
       const arr = [...((f[tableName] as any[]) ?? [])];
       arr.splice(index, 1);
-      return { ...f, [tableName]: arr };
+      const cfg = f.tabelKustom?.[tableName];
+      if (!cfg?.values) return { ...f, [tableName]: arr };
+      const values = [...cfg.values];
+      values.splice(index, 1);
+      return { ...f, [tableName]: arr, tabelKustom: { ...f.tabelKustom, [tableName]: { ...cfg, values } } };
     });
+  };
+
+  const setTableConfig = (tableName: string) => (next: TableConfig) =>
+    setEditForm((f: any) => ({ ...f, tabelKustom: { ...f.tabelKustom, [tableName]: next } }));
+
+  const tableColumns: Record<string, FlexColumn[]> = {
+    TargetProgram: [
+      { key: "brand", label: "BRAND", minWidth: 140, cell: (row, i) => <EditableCell value={row.brand ?? ""} onChange={(v) => handleTableChange("TargetProgram", i, "brand", v)} /> },
+      { key: "wbp", label: "WBP", minWidth: 100, cell: (row, i) => <EditableCell value={row.wbp ?? ""} onChange={(v) => handleTableChange("TargetProgram", i, "wbp", Number(v))} currency formatRupiah={formatRupiah} align="right" /> },
+      { key: "rbp", label: "RBP", minWidth: 100, cell: (row, i) => <EditableCell value={row.rbp ?? ""} onChange={(v) => handleTableChange("TargetProgram", i, "rbp", Number(v))} currency formatRupiah={formatRupiah} align="right" /> },
+      { key: "cbp", label: "CBP", minWidth: 100, cell: (row, i) => <EditableCell value={row.cbp ?? ""} onChange={(v) => handleTableChange("TargetProgram", i, "cbp", Number(v))} currency formatRupiah={formatRupiah} align="right" /> },
+      { key: "estimasiSales", label: "Estimasi Sales / week", minWidth: 120, cell: (row, i) => <EditableCell value={row.estimasiSales ?? ""} onChange={(v) => handleTableChange("TargetProgram", i, "estimasiSales", Number(v))} type="number" align="right" /> },
+    ],
+    TargetEvent: [
+      { key: "JenisProgram", label: "Jenis Program", minWidth: 110, cell: (row, i) => <EditableCell value={row.JenisProgram ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "JenisProgram", v)} /> },
+      { key: "target", label: "Target", minWidth: 100, cell: (row, i) => <EditableCell value={row.target ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "target", v)} /> },
+      { key: "brand", label: "Brand", minWidth: 100, cell: (row, i) => <EditableCell value={row.brand ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "brand", v)} /> },
+      { key: "qty", label: "QTY (Bks)", minWidth: 90, cell: (row, i) => <EditableCell value={row.qty ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "qty", Number(v))} type="number" align="right" /> },
+      { key: "harga", label: "Harga / Bks", minWidth: 100, cell: (row, i) => <EditableCell value={row.harga ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "harga", Number(v))} currency formatRupiah={formatRupiah} align="right" /> },
+      { key: "TargetPenjualan", label: "Target Penjualan", minWidth: 120, cell: (row, i) => <EditableCell value={row.TargetPenjualan ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "TargetPenjualan", Number(v))} currency formatRupiah={formatRupiah} align="right" /> },
+    ],
+    DataDistribusi: [
+      { key: "wilayah", label: "AREA / DISTRIK YANG DIADAKAN PROGRAM", minWidth: 160, cell: (row, i) => <EditableCell value={row.wilayah ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "wilayah", v)} /> },
+      { key: "outlet", label: "OUTLET", minWidth: 80, cell: (row, i) => <EditableCell value={row.outlet ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "outlet", Number(v))} type="number" align="right" /> },
+      { key: "avaibility", label: "AVAILABILITY", minWidth: 100, cell: (row, i) => <EditableCell value={row.avaibility ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "avaibility", Number(v))} type="number" align="right" /> },
+      { key: "visibility", label: "VISIBILITY", minWidth: 90, cell: (row, i) => <EditableCell value={row.visibility ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "visibility", Number(v))} type="number" align="right" /> },
+      { key: "avg", label: "AVG", minWidth: 70, cell: (row, i) => <EditableCell value={row.avg ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "avg", Number(v))} type="number" align="right" /> },
+      { key: "status", label: "STATUS", minWidth: 100, cell: (row, i) => <EditableCell value={row.status ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "status", v)} bg={C.orangeCell} /> },
+      { key: "keterangan", label: "KETERANGAN", minWidth: 140, cell: (row, i) => <EditableCell value={row.keterangan ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "keterangan", v)} /> },
+    ],
+    anggaranBiaya: [
+      { key: "uraian", label: "URAIAN", minWidth: 220, cell: (row, i) => <EditableCell value={row.uraian ?? ""} onChange={(v) => handleTableChange("anggaranBiaya", i, "uraian", v)} /> },
+      { key: "qty", label: "QTY", minWidth: 70, cell: (row, i) => <EditableCell value={row.qty ?? ""} onChange={(v) => handleTableChange("anggaranBiaya", i, "qty", Number(v))} type="number" align="right" /> },
+      { key: "satuan", label: "SATUAN", minWidth: 90, cell: (row, i) => <EditableCell value={row.satuan ?? ""} onChange={(v) => handleTableChange("anggaranBiaya", i, "satuan", v)} /> },
+      { key: "hargaUnit", label: "Harga / Unit", minWidth: 110, cell: (row, i) => <EditableCell value={row.hargaUnit ?? ""} onChange={(v) => handleTableChange("anggaranBiaya", i, "hargaUnit", Number(v))} currency formatRupiah={formatRupiah} align="right" /> },
+      { key: "totalBiaya", label: "TOTAL BIAYA", minWidth: 110, cell: (row, i) => <EditableCell value={row.totalBiaya ?? ""} onChange={(v) => handleTableChange("anggaranBiaya", i, "totalBiaya", Number(v))} currency formatRupiah={formatRupiah} align="right" /> },
+    ],
+    thl: [
+      { key: "jasaperorg", label: "JASA PERORANGAN", minWidth: 200, cell: (row, i) => <EditableCell value={row.jasaperorg ?? ""} onChange={(v) => handleTableChange("thl", i, "jasaperorg", v)} /> },
+      { key: "jumlahtng", label: "JUMLAH TENAGA", minWidth: 110, cell: (row, i) => <EditableCell value={row.jumlahtng ?? ""} onChange={(v) => handleTableChange("thl", i, "jumlahtng", Number(v))} type="number" align="right" /> },
+      { key: "harikerja", label: "HARI KERJA", minWidth: 90, cell: (row, i) => <EditableCell value={row.harikerja ?? ""} onChange={(v) => handleTableChange("thl", i, "harikerja", Number(v))} type="number" align="right" /> },
+      { key: "imbalanperhari", label: "IMBALAN / HARI", minWidth: 110, cell: (row, i) => <EditableCell value={row.imbalanperhari ?? ""} onChange={(v) => handleTableChange("thl", i, "imbalanperhari", Number(v))} currency formatRupiah={formatRupiah} align="right" /> },
+      { key: "estimasiTotal", label: "TOTAL IMBALAN", minWidth: 120, cell: (row, i) => <EditableCell value={row.estimasiTotal ?? ""} onChange={(v) => handleTableChange("thl", i, "estimasiTotal", Number(v))} currency formatRupiah={formatRupiah} align="right" /> },
+    ],
+    barangPromo: [
+      { key: "namaBarang", label: "NAMA BARANG", minWidth: 220, cell: (row, i) => <EditableCell value={row.namaBarang ?? ""} onChange={(v) => handleTableChange("barangPromo", i, "namaBarang", v)} /> },
+      { key: "satuan", label: "SATUAN", minWidth: 90, cell: (row, i) => <EditableCell value={row.satuan ?? ""} onChange={(v) => handleTableChange("barangPromo", i, "satuan", v)} /> },
+      { key: "qty", label: "QTY", minWidth: 70, cell: (row, i) => <EditableCell value={row.qty ?? ""} onChange={(v) => handleTableChange("barangPromo", i, "qty", Number(v))} type="number" align="right" /> },
+      { key: "hargaUnit", label: "HARGA / UNIT", minWidth: 110, cell: (row, i) => <EditableCell value={row.hargaUnit ?? ""} onChange={(v) => handleTableChange("barangPromo", i, "hargaUnit", Number(v))} currency formatRupiah={formatRupiah} align="right" /> },
+      { key: "estimasiTotal", label: "ESTIMASI TOTAL", minWidth: 120, cell: (row, i) => <EditableCell value={row.estimasiTotal ?? ""} onChange={(v) => handleTableChange("barangPromo", i, "estimasiTotal", Number(v))} type="number" align="right" /> },
+    ],
+    brandjln: [
+      { key: "Programjln", label: "PROGRAM YANG DIJALANKAN", minWidth: 200, cell: (row, i) => <EditableCell value={row.Programjln ?? ""} onChange={(v) => handleTableChange("brandjln", i, "Programjln", v)} /> },
+      { key: "qtybks", label: "QTY (BKS)", minWidth: 70, cell: (row, i) => <EditableCell value={row.qtybks ?? ""} onChange={(v) => handleTableChange("brandjln", i, "qtybks", v)} align="right" /> },
+      { key: "hrgbks", label: "HARGA / BKS", minWidth: 90, cell: (row, i) => <EditableCell value={row.hrgbks ?? ""} onChange={(v) => handleTableChange("brandjln", i, "hrgbks", v)} currency formatRupiah={formatRupiah} align="right" /> },
+      { key: "Nominal", label: "TOTAL NOMINAL", minWidth: 110, cell: (row, i) => <EditableCell value={row.Nominal ?? ""} onChange={(v) => handleTableChange("brandjln", i, "Nominal", Number(v))} currency formatRupiah={formatRupiah} align="right" /> },
+    ],
+  };
+
+  // Field kartu HP mengikuti pengaturan kolom yang sama dengan tabel desktop.
+  const mobileFields = (tableName: string, i: number, fields: any[]) => {
+    const cfg: TableConfig = editForm.tabelKustom?.[tableName] ?? {};
+    const shown = fields
+      .filter((f) => !cfg.hidden?.includes(f.key))
+      .map((f) => ({ ...f, label: cfg.labels?.[f.key] ?? f.label }));
+    const custom = (cfg.custom ?? []).map((c) => ({
+      label: c.label,
+      render: () => (
+        <MobileTextInput
+          value={cfg.values?.[i]?.[c.id] ?? ""}
+          onChange={(v: string) => {
+            const values = [...(cfg.values ?? [])];
+            values[i] = { ...(values[i] ?? {}), [c.id]: v };
+            setTableConfig(tableName)({ ...cfg, values });
+          }}
+        />
+      ),
+    }));
+    return [...shown, ...custom];
   };
 
   // ---- Sinkronkan total_biaya (header) dengan grand total live dari 4 tabel biaya ----
@@ -647,35 +731,37 @@ export default function ExcelReplicaBody({
               style={{ width: "100%", border: `1px dotted ${C.border}`, outline: "none", padding: 6, fontSize: 13, marginBottom: 8, borderRadius: 6 }}
               placeholder="Uraian program..."
             />
+            <MobileColumnEditor columns={tableColumns.TargetProgram} config={editForm.tabelKustom?.TargetProgram} onConfig={setTableConfig("TargetProgram")} />
             <MobileCardList
               rows={editForm.TargetProgram ?? []}
               onRemove={(i) => removeRow("TargetProgram", i)}
               cardTitle={(row) => row.brand || "Brand baru"}
-              getFields={(row, i) => [
-                { label: "Brand", render: () => <MobileTextInput value={row.brand ?? ""} onChange={(v) => handleTableChange("TargetProgram", i, "brand", v)} /> },
-                { label: "WBP", render: () => <MobileCurrencyInput value={row.wbp ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("TargetProgram", i, "wbp", Number(v))} /> },
-                { label: "RBP", render: () => <MobileCurrencyInput value={row.rbp ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("TargetProgram", i, "rbp", Number(v))} /> },
-                { label: "CBP", render: () => <MobileCurrencyInput value={row.cbp ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("TargetProgram", i, "cbp", Number(v))} /> },
-                { label: "Estimasi Sales / week", render: () => <MobileNumberInput value={row.estimasiSales ?? ""} onChange={(v) => handleTableChange("TargetProgram", i, "estimasiSales", Number(v))} /> },
-              ]}
+              getFields={(row, i) => mobileFields("TargetProgram", i, [
+                { key: "brand", label: "Brand", render: () => <MobileTextInput value={row.brand ?? ""} onChange={(v) => handleTableChange("TargetProgram", i, "brand", v)} /> },
+                { key: "wbp", label: "WBP", render: () => <MobileCurrencyInput value={row.wbp ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("TargetProgram", i, "wbp", Number(v))} /> },
+                { key: "rbp", label: "RBP", render: () => <MobileCurrencyInput value={row.rbp ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("TargetProgram", i, "rbp", Number(v))} /> },
+                { key: "cbp", label: "CBP", render: () => <MobileCurrencyInput value={row.cbp ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("TargetProgram", i, "cbp", Number(v))} /> },
+                { key: "estimasiSales", label: "Estimasi Sales / week", render: () => <MobileNumberInput value={row.estimasiSales ?? ""} onChange={(v) => handleTableChange("TargetProgram", i, "estimasiSales", Number(v))} /> },
+              ])}
             />
             <AddRowButton onClick={() => addRow("TargetProgram", { brand: "", wbp: 0, rbp: 0, cbp: 0, estimasiSales: 0 })} />
           </SectionRow>
 
           {/* 04 TARGET EVENT */}
           <SectionRow no="04" label="TARGET EVENT ATAU SEJENISNYA" isMobile>
+            <MobileColumnEditor columns={tableColumns.TargetEvent} config={editForm.tabelKustom?.TargetEvent} onConfig={setTableConfig("TargetEvent")} />
             <MobileCardList
               rows={editForm.TargetEvent ?? []}
               onRemove={(i) => removeRow("TargetEvent", i)}
               cardTitle={(row) => row.brand || "Event baru"}
-              getFields={(row, i) => [
-                { label: "Jenis Program", render: () => <MobileTextInput value={row.JenisProgram ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "JenisProgram", v)} /> },
-                { label: "Target", render: () => <MobileTextInput value={row.target ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "target", v)} /> },
-                { label: "Brand", render: () => <MobileTextInput value={row.brand ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "brand", v)} /> },
-                { label: "QTY (Bks)", render: () => <MobileNumberInput value={row.qty ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "qty", Number(v))} /> },
-                { label: "Harga / Bks", render: () => <MobileCurrencyInput value={row.harga ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("TargetEvent", i, "harga", Number(v))} /> },
-                { label: "Target Penjualan", render: () => <MobileCurrencyInput value={row.TargetPenjualan ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("TargetEvent", i, "targetPenjualan", Number(v))} /> },
-              ]}
+              getFields={(row, i) => mobileFields("TargetEvent", i, [
+                { key: "JenisProgram", label: "Jenis Program", render: () => <MobileTextInput value={row.JenisProgram ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "JenisProgram", v)} /> },
+                { key: "target", label: "Target", render: () => <MobileTextInput value={row.target ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "target", v)} /> },
+                { key: "brand", label: "Brand", render: () => <MobileTextInput value={row.brand ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "brand", v)} /> },
+                { key: "qty", label: "QTY (Bks)", render: () => <MobileNumberInput value={row.qty ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "qty", Number(v))} /> },
+                { key: "harga", label: "Harga / Bks", render: () => <MobileCurrencyInput value={row.harga ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("TargetEvent", i, "harga", Number(v))} /> },
+                { key: "TargetPenjualan", label: "Target Penjualan", render: () => <MobileCurrencyInput value={row.TargetPenjualan ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("TargetEvent", i, "TargetPenjualan", Number(v))} /> },
+              ])}
             />
             {!!(editForm.TargetEvent ?? []).length && (
               <MobileSummaryList
@@ -688,19 +774,20 @@ export default function ExcelReplicaBody({
 
           {/* 05 DATA DISTRIBUSI */}
           <SectionRow no="05" label="DATA DISTRIBUSI" isMobile>
+            <MobileColumnEditor columns={tableColumns.DataDistribusi} config={editForm.tabelKustom?.DataDistribusi} onConfig={setTableConfig("DataDistribusi")} />
             <MobileCardList
               rows={editForm.DataDistribusi ?? []}
               onRemove={(i) => removeRow("DataDistribusi", i)}
               cardTitle={(row) => row.wilayah || "Area baru"}
-              getFields={(row, i) => [
-                { label: "Area / Distrik", render: () => <MobileTextInput value={row.wilayah ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "wilayah", v)} /> },
-                { label: "Outlet", render: () => <MobileNumberInput value={row.outlet ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "outlet", Number(v))} /> },
-                { label: "Availability", render: () => <MobileNumberInput value={row.avaibility ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "avaibility", Number(v))} /> },
-                { label: "Visibility", render: () => <MobileNumberInput value={row.visibility ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "visibility", Number(v))} /> },
-                { label: "Avg", render: () => <MobileNumberInput value={row.avg ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "avg", Number(v))} /> },
-                { label: "Status", render: () => <MobileTextInput value={row.status ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "status", v)} /> },
-                { label: "Keterangan", full: true, render: () => <MobileTextInput value={row.keterangan ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "keterangan", v)} /> },
-              ]}
+              getFields={(row, i) => mobileFields("DataDistribusi", i, [
+                { key: "wilayah", label: "Area / Distrik", render: () => <MobileTextInput value={row.wilayah ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "wilayah", v)} /> },
+                { key: "outlet", label: "Outlet", render: () => <MobileNumberInput value={row.outlet ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "outlet", Number(v))} /> },
+                { key: "avaibility", label: "Availability", render: () => <MobileNumberInput value={row.avaibility ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "avaibility", Number(v))} /> },
+                { key: "visibility", label: "Visibility", render: () => <MobileNumberInput value={row.visibility ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "visibility", Number(v))} /> },
+                { key: "avg", label: "Avg", render: () => <MobileNumberInput value={row.avg ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "avg", Number(v))} /> },
+                { key: "status", label: "Status", render: () => <MobileTextInput value={row.status ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "status", v)} /> },
+                { key: "keterangan", label: "Keterangan", full: true, render: () => <MobileTextInput value={row.keterangan ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "keterangan", v)} /> },
+              ])}
             />
             <AddRowButton onClick={() => addRow("DataDistribusi", { wilayah: "", outlet: 0, avaibility: 0, visibility: 0, avg: 0, status: "", keterangan: "" })} />
           </SectionRow>
@@ -709,7 +796,7 @@ export default function ExcelReplicaBody({
           <SectionRow no="06" label="MEKANISME PROGRAM" isMobile>
             <NumberedList value={editForm.Mekanisme ?? ""} onChange={set("Mekanisme")} minRows={1} />
             <div style={{ marginTop: 8, borderTop: `1px dashed ${C.border}`, paddingTop: 8, overflowX: "auto" }}>
-              <ActionPlanMekanismeDetailEdit isMobile detail={editForm.mekanismeDetail ?? detail?.mekanismeDetail} onChange={(next: any) => setEditForm((f: any) => ({ ...f, mekanismeDetail: next }))} formatRupiah={formatRupiah} />
+              <ActionPlanMekanismeDetailEdit detail={editForm.mekanismeDetail ?? detail?.mekanismeDetail} onChange={(next: any) => setEditForm((f: any) => ({ ...f, mekanismeDetail: next }))} formatRupiah={formatRupiah} />
             </div>
           </SectionRow>
 
@@ -744,30 +831,13 @@ export default function ExcelReplicaBody({
                   style={{ width: "100%", border: `1px dotted ${C.border}`, outline: "none", padding: 4, fontSize: 13, marginBottom: 8 }}
                   placeholder="Uraian program..."
                 />
-                <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                  <thead>
-                    <tr>
-                      <GreenTh minWidth={140}>BRAND</GreenTh>
-                      <GreenTh minWidth={100}>WBP</GreenTh>
-                      <GreenTh minWidth={100}>RBP</GreenTh>
-                      <GreenTh minWidth={100}>CBP</GreenTh>
-                      <GreenTh minWidth={120}>Estimasi Sales / week</GreenTh>
-                      <DeleteTh />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(editForm.TargetProgram ?? []).map((row: any, i: number) => (
-                      <tr key={row.id ?? i}>
-                        <EditableCell value={row.brand ?? ""} onChange={(v) => handleTableChange("TargetProgram", i, "brand", v)} />
-                        <EditableCell value={row.wbp ?? ""} onChange={(v) => handleTableChange("TargetProgram", i, "wbp", Number(v))} currency formatRupiah={formatRupiah} align="right" />
-                        <EditableCell value={row.rbp ?? ""} onChange={(v) => handleTableChange("TargetProgram", i, "rbp", Number(v))} currency formatRupiah={formatRupiah} align="right" />
-                        <EditableCell value={row.cbp ?? ""} onChange={(v) => handleTableChange("TargetProgram", i, "cbp", Number(v))} currency formatRupiah={formatRupiah} align="right" />
-                        <EditableCell value={row.estimasiSales ?? ""} onChange={(v) => handleTableChange("TargetProgram", i, "estimasiSales", Number(v))} type="number" align="right" />
-                        <DeleteCell onClick={() => removeRow("TargetProgram", i)} />
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <FlexTable
+                  columns={tableColumns.TargetProgram}
+                  rows={editForm.TargetProgram ?? []}
+                  config={editForm.tabelKustom?.TargetProgram}
+                  onConfig={setTableConfig("TargetProgram")}
+                  onRemoveRow={(i) => removeRow("TargetProgram", i)}
+                />
                 <AddRowButton
                   onClick={() =>
                     addRow("TargetProgram", { brand: "", wbp: 0, rbp: 0, cbp: 0, estimasiSales: 0 })
@@ -781,48 +851,14 @@ export default function ExcelReplicaBody({
               <td style={{ ...cellBase, textAlign: "center", fontWeight: 700, verticalAlign: "top" }}>04</td>
               <td style={{ ...cellBase, fontWeight: 700, verticalAlign: "top" }}>TARGET EVENT ATAU SEJENISNYA</td>
               <td style={{ ...cellBase, padding: 0 }} colSpan={20}>
-                <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                  <thead>
-                    <tr>
-                      <GreenTh minWidth={110}>Jenis Program</GreenTh>
-                      <GreenTh minWidth={100}>Target</GreenTh>
-                      <GreenTh minWidth={100}>Brand</GreenTh>
-                      <GreenTh minWidth={90}>QTY (Bks)</GreenTh>
-                      <GreenTh minWidth={100}>Harga / Bks</GreenTh>
-                      <GreenTh minWidth={120}>Target Penjualan</GreenTh>
-                      <DeleteTh />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(editForm.TargetEvent ?? []).map((row: any, i: number) => (
-                      <tr key={row.id ?? i}>
-                        <EditableCell value={row.JenisProgram ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "JenisProgram", v)} />
-                        <EditableCell value={row.target ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "target", v)} />
-                        <EditableCell value={row.brand ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "brand", v)} />
-                        <EditableCell value={row.qty ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "qty", Number(v))} type="number" align="right" />
-                        <EditableCell value={row.harga ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "harga", Number(v))} currency formatRupiah={formatRupiah} align="right" />
-                        <EditableCell value={row.TargetPenjualan ?? ""} onChange={(v) => handleTableChange("TargetEvent", i, "TargetPenjualan", Number(v))} currency formatRupiah={formatRupiah} align="right"
-                        />
-                        <DeleteCell onClick={() => removeRow("TargetEvent", i)} />
-                      </tr>
-                    ))}
-                  </tbody>
-                  {!!(editForm.TargetEvent ?? []).length && (
-                    <tfoot>
-                      <tr>
-                        <td colSpan={5} style={{ ...cellBase, textAlign: "center", fontWeight: 700 }}>
-                          Total
-                        </td>
-                        <td style={{ ...cellBase, textAlign: "right", fontWeight: 700 }}>
-                          {formatRupiah
-                            ? formatRupiah(editForm.TargetEvent.reduce((s: number, r: any) => s + (r.TargetPenjualan || 0), 0))
-                            : editForm.TargetEvent.reduce((s: number, r: any) => s + (r.TargetPenjualan || 0), 0)}
-                        </td>
-                        <td style={cellBase}></td>
-                      </tr>
-                    </tfoot>
-                  )}
-                </table>
+                <FlexTable
+                  columns={tableColumns.TargetEvent}
+                  rows={editForm.TargetEvent ?? []}
+                  config={editForm.tabelKustom?.TargetEvent}
+                  onConfig={setTableConfig("TargetEvent")}
+                  onRemoveRow={(i) => removeRow("TargetEvent", i)}
+                  total={{ key: "TargetPenjualan", value: formatRupiah((editForm.TargetEvent ?? []).reduce((s: number, r: any) => s + (r.TargetPenjualan || 0), 0)) }}
+                />
                 <AddRowButton
                   onClick={() =>
                     addRow("TargetEvent", { JenisProgram: "", target: "", brand: "", qty: 0, harga: 0, TargetPenjualan: 0 })
@@ -836,34 +872,13 @@ export default function ExcelReplicaBody({
               <td style={{ ...cellBase, textAlign: "center", fontWeight: 700, verticalAlign: "top" }}>05</td>
               <td style={{ ...cellBase, fontWeight: 700, verticalAlign: "top" }}>DATA DISTRIBUSI</td>
               <td style={{ ...cellBase, padding: 0 }} colSpan={20}>
-                <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                  <thead>
-                    <tr>
-                      <GreenTh minWidth={160}>AREA / DISTRIK YANG DIADAKAN PROGRAM</GreenTh>
-                      <GreenTh minWidth={80}>OUTLET</GreenTh>
-                      <GreenTh minWidth={100}>AVAILABILITY</GreenTh>
-                      <GreenTh minWidth={90}>VISIBILITY</GreenTh>
-                      <GreenTh minWidth={70}>AVG</GreenTh>
-                      <GreenTh minWidth={100}>STATUS</GreenTh>
-                      <GreenTh minWidth={140}>KETERANGAN</GreenTh>
-                      <DeleteTh />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(editForm.DataDistribusi ?? []).map((row: any, i: number) => (
-                      <tr key={row.id ?? i}>
-                        <EditableCell value={row.wilayah ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "wilayah", v)} />
-                        <EditableCell value={row.outlet ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "outlet", Number(v))} type="number" align="right" />
-                        <EditableCell value={row.avaibility ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "avaibility", Number(v))} type="number" align="right" />
-                        <EditableCell value={row.visibility ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "visibility", Number(v))} type="number" align="right" />
-                        <EditableCell value={row.avg ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "avg", Number(v))} type="number" align="right" />
-                        <EditableCell value={row.status ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "status", v)} bg={C.orangeCell} />
-                        <EditableCell value={row.keterangan ?? ""} onChange={(v) => handleTableChange("DataDistribusi", i, "keterangan", v)} />
-                        <DeleteCell onClick={() => removeRow("DataDistribusi", i)} />
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <FlexTable
+                  columns={tableColumns.DataDistribusi}
+                  rows={editForm.DataDistribusi ?? []}
+                  config={editForm.tabelKustom?.DataDistribusi}
+                  onConfig={setTableConfig("DataDistribusi")}
+                  onRemoveRow={(i) => removeRow("DataDistribusi", i)}
+                />
                 <AddRowButton
                   onClick={() =>
                     addRow("DataDistribusi", { wilayah: "", outlet: 0, avaibility: 0, visibility: 0, avg: 0, status: "", keterangan: "" })
@@ -937,58 +952,33 @@ export default function ExcelReplicaBody({
       <SectionBar>ANGGARAN BIAYA PROMOSI YANG DIAJUKAN</SectionBar>
       {isMobile ? (
         <div style={{ padding: "4px 6px" }}>
+          <MobileColumnEditor columns={tableColumns.anggaranBiaya} config={editForm.tabelKustom?.anggaranBiaya} onConfig={setTableConfig("anggaranBiaya")} />
           <MobileCardList
             rows={editForm.anggaranBiaya ?? []}
             onRemove={(i) => removeRow("anggaranBiaya", i)}
             cardTitle={(row, i) => row.uraian || `Item ${i + 1}`}
-            getFields={(row, i) => [
-              { label: "Uraian", full: true, render: () => <MobileTextInput value={row.uraian ?? ""} onChange={(v) => handleTableChange("anggaranBiaya", i, "uraian", v)} /> },
-              { label: "QTY", render: () => <MobileNumberInput value={row.qty ?? ""} onChange={(v) => handleTableChange("anggaranBiaya", i, "qty", Number(v))} /> },
-              { label: "Satuan", render: () => <MobileTextInput value={row.satuan ?? ""} onChange={(v) => handleTableChange("anggaranBiaya", i, "satuan", v)} /> },
-              { label: "Harga / Unit", render: () => <MobileCurrencyInput value={row.hargaUnit ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("anggaranBiaya", i, "hargaUnit", Number(v))} /> },
-              { label: "Total Biaya", render: () => <MobileCurrencyInput value={row.totalBiaya ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("anggaranBiaya", i, "totalBiaya", Number(v))} /> },
-            ]}
+            getFields={(row, i) => mobileFields("anggaranBiaya", i, [
+              { key: "uraian", label: "Uraian", full: true, render: () => <MobileTextInput value={row.uraian ?? ""} onChange={(v) => handleTableChange("anggaranBiaya", i, "uraian", v)} /> },
+              { key: "qty", label: "QTY", render: () => <MobileNumberInput value={row.qty ?? ""} onChange={(v) => handleTableChange("anggaranBiaya", i, "qty", Number(v))} /> },
+              { key: "satuan", label: "Satuan", render: () => <MobileTextInput value={row.satuan ?? ""} onChange={(v) => handleTableChange("anggaranBiaya", i, "satuan", v)} /> },
+              { key: "hargaUnit", label: "Harga / Unit", render: () => <MobileCurrencyInput value={row.hargaUnit ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("anggaranBiaya", i, "hargaUnit", Number(v))} /> },
+              { key: "totalBiaya", label: "Total Biaya", render: () => <MobileCurrencyInput value={row.totalBiaya ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("anggaranBiaya", i, "totalBiaya", Number(v))} /> },
+            ])}
           />
           {!!(editForm.anggaranBiaya ?? []).length && (
             <MobileSummaryList bold rows={[{ label: "TOTAL BIAYA PROMOSI", value: formatRupiah ? formatRupiah(editForm.anggaranBiaya.reduce((s: number, r: any) => s + (r.totalBiaya || 0), 0)) : "" }]} />
           )}
         </div>
       ) : (
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead>
-            <tr>
-              <GreenTh minWidth={30}>No.</GreenTh>
-              <GreenTh minWidth={220}>URAIAN</GreenTh>
-              <GreenTh minWidth={70}>QTY</GreenTh>
-              <GreenTh minWidth={90}>SATUAN</GreenTh>
-              <GreenTh minWidth={110}>Harga / Unit</GreenTh>
-              <GreenTh minWidth={110}>TOTAL BIAYA</GreenTh>
-              <DeleteTh />
-            </tr>
-          </thead>
-          <tbody>
-            {(editForm.anggaranBiaya ?? []).map((row: any, i: number) => (
-              <tr key={row.id ?? i}>
-                <td style={{ ...cellBase, textAlign: "center" }}>{i + 1}</td>
-                <EditableCell value={row.uraian ?? ""} onChange={(v) => handleTableChange("anggaranBiaya", i, "uraian", v)} />
-                <EditableCell value={row.qty ?? ""} onChange={(v) => handleTableChange("anggaranBiaya", i, "qty", Number(v))} type="number" align="right" />
-                <EditableCell value={row.satuan ?? ""} onChange={(v) => handleTableChange("anggaranBiaya", i, "satuan", v)} />
-                <EditableCell value={row.hargaUnit ?? ""} onChange={(v) => handleTableChange("anggaranBiaya", i, "hargaUnit", Number(v))} currency formatRupiah={formatRupiah} align="right" />
-                <EditableCell value={row.totalBiaya ?? ""} onChange={(v) => handleTableChange("anggaranBiaya", i, "totalBiaya", Number(v))} currency formatRupiah={formatRupiah} align="right" />
-                <DeleteCell onClick={() => removeRow("anggaranBiaya", i)} />
-              </tr>
-            ))}
-          </tbody>
-          {!!(editForm.anggaranBiaya ?? []).length && (
-            <tfoot>
-              <TotalRow
-                label="TOTAL BIAYA PROMOSI"
-                colSpanBefore={5}
-                value={formatRupiah ? formatRupiah(editForm.anggaranBiaya.reduce((s: number, r: any) => s + (r.totalBiaya || 0), 0)) : ""}
-              />
-            </tfoot>
-          )}
-        </table>
+        <FlexTable
+          numbered
+          columns={tableColumns.anggaranBiaya}
+          rows={editForm.anggaranBiaya ?? []}
+          config={editForm.tabelKustom?.anggaranBiaya}
+          onConfig={setTableConfig("anggaranBiaya")}
+          onRemoveRow={(i) => removeRow("anggaranBiaya", i)}
+          total={{ key: "totalBiaya", label: "TOTAL BIAYA PROMOSI", value: formatRupiah((editForm.anggaranBiaya ?? []).reduce((s: number, r: any) => s + (Number(r.totalBiaya) || 0), 0)) }}
+        />
       )}
       <AddRowButton
         onClick={() => addRow("anggaranBiaya", { uraian: "", qty: 0, satuan: "", hargaUnit: 0, totalBiaya: 0 })}
@@ -1000,58 +990,33 @@ export default function ExcelReplicaBody({
       </SectionBar>
       {isMobile ? (
         <div style={{ padding: "4px 6px" }}>
+          <MobileColumnEditor columns={tableColumns.thl} config={editForm.tabelKustom?.thl} onConfig={setTableConfig("thl")} />
           <MobileCardList
             rows={editForm.thl ?? []}
             onRemove={(i) => removeRow("thl", i)}
             cardTitle={(row, i) => row.jasaperorg || `Tenaga ${i + 1}`}
-            getFields={(row, i) => [
-              { label: "Jasa Perorangan", full: true, render: () => <MobileTextInput value={row.jasaperorg ?? ""} onChange={(v) => handleTableChange("thl", i, "jasaperorg", v)} /> },
-              { label: "Jumlah Tenaga", render: () => <MobileNumberInput value={row.jumlahtng ?? ""} onChange={(v) => handleTableChange("thl", i, "jumlahtng", Number(v))} /> },
-              { label: "Hari Kerja", render: () => <MobileNumberInput value={row.harikerja ?? ""} onChange={(v) => handleTableChange("thl", i, "harikerja", Number(v))} /> },
-              { label: "Imbalan / Hari", render: () => <MobileCurrencyInput value={row.imbalanperhari ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("thl", i, "imbalanperhari", Number(v))} /> },
-              { label: "Total Imbalan", render: () => <MobileCurrencyInput value={row.estimasiTotal ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("thl", i, "estimasiTotal", Number(v))} /> },
-            ]}
+            getFields={(row, i) => mobileFields("thl", i, [
+              { key: "jasaperorg", label: "Jasa Perorangan", full: true, render: () => <MobileTextInput value={row.jasaperorg ?? ""} onChange={(v) => handleTableChange("thl", i, "jasaperorg", v)} /> },
+              { key: "jumlahtng", label: "Jumlah Tenaga", render: () => <MobileNumberInput value={row.jumlahtng ?? ""} onChange={(v) => handleTableChange("thl", i, "jumlahtng", Number(v))} /> },
+              { key: "harikerja", label: "Hari Kerja", render: () => <MobileNumberInput value={row.harikerja ?? ""} onChange={(v) => handleTableChange("thl", i, "harikerja", Number(v))} /> },
+              { key: "imbalanperhari", label: "Imbalan / Hari", render: () => <MobileCurrencyInput value={row.imbalanperhari ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("thl", i, "imbalanperhari", Number(v))} /> },
+              { key: "estimasiTotal", label: "Total Imbalan", render: () => <MobileCurrencyInput value={row.estimasiTotal ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("thl", i, "estimasiTotal", Number(v))} /> },
+            ])}
           />
           {!!(editForm.thl ?? []).length && (
             <MobileSummaryList bold rows={[{ label: "TOTAL BIAYA JASA PERORANGAN", value: formatRupiah ? formatRupiah(editForm.thl.reduce((s: number, r: any) => s + (r.estimasiTotal || 0), 0)) : "" }]} />
           )}
         </div>
       ) : (
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead>
-            <tr>
-              <GreenTh minWidth={30}>No.</GreenTh>
-              <GreenTh minWidth={200}>JASA PERORANGAN</GreenTh>
-              <GreenTh minWidth={110}>JUMLAH TENAGA</GreenTh>
-              <GreenTh minWidth={90}>HARI KERJA</GreenTh>
-              <GreenTh minWidth={110}>IMBALAN / HARI</GreenTh>
-              <GreenTh minWidth={120}>TOTAL IMBALAN</GreenTh>
-              <DeleteTh />
-            </tr>
-          </thead>
-          <tbody>
-            {(editForm.thl ?? []).map((row: any, i: number) => (
-              <tr key={row.id ?? i}>
-                <td style={{ ...cellBase, textAlign: "center" }}>{i + 1}</td>
-                <EditableCell value={row.jasaperorg ?? ""} onChange={(v) => handleTableChange("thl", i, "jasaperorg", v)} />
-                <EditableCell value={row.jumlahtng ?? ""} onChange={(v) => handleTableChange("thl", i, "jumlahtng", Number(v))} type="number" align="right" />
-                <EditableCell value={row.harikerja ?? ""} onChange={(v) => handleTableChange("thl", i, "harikerja", Number(v))} type="number" align="right" />
-                <EditableCell value={row.imbalanperhari ?? ""} onChange={(v) => handleTableChange("thl", i, "imbalanperhari", Number(v))} currency formatRupiah={formatRupiah} align="right" />
-                <EditableCell value={row.estimasiTotal ?? ""} onChange={(v) => handleTableChange("thl", i, "estimasiTotal", Number(v))} currency formatRupiah={formatRupiah} align="right" />
-                <DeleteCell onClick={() => removeRow("thl", i)} />
-              </tr>
-            ))}
-          </tbody>
-          {!!(editForm.thl ?? []).length && (
-            <tfoot>
-              <TotalRow
-                label="TOTAL BIAYA JASA PERORANGAN"
-                colSpanBefore={5}
-                value={formatRupiah ? formatRupiah(editForm.thl.reduce((s: number, r: any) => s + (r.estimasiTotal || 0), 0)) : ""}
-              />
-            </tfoot>
-          )}
-        </table>
+        <FlexTable
+          numbered
+          columns={tableColumns.thl}
+          rows={editForm.thl ?? []}
+          config={editForm.tabelKustom?.thl}
+          onConfig={setTableConfig("thl")}
+          onRemoveRow={(i) => removeRow("thl", i)}
+          total={{ key: "estimasiTotal", label: "TOTAL BIAYA JASA PERORANGAN", value: formatRupiah((editForm.thl ?? []).reduce((s: number, r: any) => s + (Number(r.estimasiTotal) || 0), 0)) }}
+        />
       )}
       <AddRowButton
         onClick={() => addRow("thl", { jasaperorg: "", jumlahtng: 0, harikerja: 0, imbalanperhari: 0, estimasiTotal: 0 })}
@@ -1061,58 +1026,33 @@ export default function ExcelReplicaBody({
       <SectionBar>KEBUTUHAN BARANG PROMOSI YANG DIAJUKAN</SectionBar>
       {isMobile ? (
         <div style={{ padding: "4px 6px" }}>
+          <MobileColumnEditor columns={tableColumns.barangPromo} config={editForm.tabelKustom?.barangPromo} onConfig={setTableConfig("barangPromo")} />
           <MobileCardList
             rows={editForm.barangPromo ?? []}
             onRemove={(i) => removeRow("barangPromo", i)}
             cardTitle={(row, i) => row.namaBarang || `Barang ${i + 1}`}
-            getFields={(row, i) => [
-              { label: "Nama Barang", full: true, render: () => <MobileTextInput value={row.namaBarang ?? ""} onChange={(v) => handleTableChange("barangPromo", i, "namaBarang", v)} /> },
-              { label: "Satuan", render: () => <MobileTextInput value={row.satuan ?? ""} onChange={(v) => handleTableChange("barangPromo", i, "satuan", v)} /> },
-              { label: "QTY", render: () => <MobileNumberInput value={row.qty ?? ""} onChange={(v) => handleTableChange("barangPromo", i, "qty", Number(v))} /> },
-              { label: "Harga / Unit", render: () => <MobileCurrencyInput value={row.hargaUnit ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("barangPromo", i, "hargaUnit", Number(v))} /> },
-              { label: "Estimasi Total", render: () => <MobileNumberInput value={row.estimasiTotal ?? ""} onChange={(v) => handleTableChange("barangPromo", i, "estimasiTotal", Number(v))} /> },
-            ]}
+            getFields={(row, i) => mobileFields("barangPromo", i, [
+              { key: "namaBarang", label: "Nama Barang", full: true, render: () => <MobileTextInput value={row.namaBarang ?? ""} onChange={(v) => handleTableChange("barangPromo", i, "namaBarang", v)} /> },
+              { key: "satuan", label: "Satuan", render: () => <MobileTextInput value={row.satuan ?? ""} onChange={(v) => handleTableChange("barangPromo", i, "satuan", v)} /> },
+              { key: "qty", label: "QTY", render: () => <MobileNumberInput value={row.qty ?? ""} onChange={(v) => handleTableChange("barangPromo", i, "qty", Number(v))} /> },
+              { key: "hargaUnit", label: "Harga / Unit", render: () => <MobileCurrencyInput value={row.hargaUnit ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("barangPromo", i, "hargaUnit", Number(v))} /> },
+              { key: "estimasiTotal", label: "Estimasi Total", render: () => <MobileNumberInput value={row.estimasiTotal ?? ""} onChange={(v) => handleTableChange("barangPromo", i, "estimasiTotal", Number(v))} /> },
+            ])}
           />
           {!!(editForm.barangPromo ?? []).length && (
             <MobileSummaryList bold rows={[{ label: "TOTAL BIAYA BARANG PROMOSI", value: formatRupiah ? formatRupiah(editForm.barangPromo.reduce((s: number, r: any) => s + (r.estimasiTotal || 0), 0)) : "" }]} />
           )}
         </div>
       ) : (
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead>
-            <tr>
-              <GreenTh minWidth={30}>No.</GreenTh>
-              <GreenTh minWidth={220}>NAMA BARANG</GreenTh>
-              <GreenTh minWidth={90}>SATUAN</GreenTh>
-              <GreenTh minWidth={70}>QTY</GreenTh>
-              <GreenTh minWidth={110}>HARGA / UNIT</GreenTh>
-              <GreenTh minWidth={120}>ESTIMASI TOTAL</GreenTh>
-              <DeleteTh />
-            </tr>
-          </thead>
-          <tbody>
-            {(editForm.barangPromo ?? []).map((row: any, i: number) => (
-              <tr key={row.id ?? i}>
-                <td style={{ ...cellBase, textAlign: "center" }}>{i + 1}</td>
-                <EditableCell value={row.namaBarang ?? ""} onChange={(v) => handleTableChange("barangPromo", i, "namaBarang", v)} />
-                <EditableCell value={row.satuan ?? ""} onChange={(v) => handleTableChange("barangPromo", i, "satuan", v)} />
-                <EditableCell value={row.qty ?? ""} onChange={(v) => handleTableChange("barangPromo", i, "qty", Number(v))} type="number" align="right" />
-                <EditableCell value={row.hargaUnit ?? ""} onChange={(v) => handleTableChange("barangPromo", i, "hargaUnit", Number(v))} currency formatRupiah={formatRupiah} align="right" />
-                <EditableCell value={row.estimasiTotal ?? ""} onChange={(v) => handleTableChange("barangPromo", i, "estimasiTotal", Number(v))} type="number" align="right" />
-                <DeleteCell onClick={() => removeRow("barangPromo", i)} />
-              </tr>
-            ))}
-          </tbody>
-          {!!(editForm.barangPromo ?? []).length && (
-            <tfoot>
-              <TotalRow
-                label="TOTAL BIAYA BARANG PROMOSI"
-                colSpanBefore={5}
-                value={formatRupiah ? formatRupiah(editForm.barangPromo.reduce((s: number, r: any) => s + (r.estimasiTotal || 0), 0)) : ""}
-              />
-            </tfoot>
-          )}
-        </table>
+        <FlexTable
+          numbered
+          columns={tableColumns.barangPromo}
+          rows={editForm.barangPromo ?? []}
+          config={editForm.tabelKustom?.barangPromo}
+          onConfig={setTableConfig("barangPromo")}
+          onRemoveRow={(i) => removeRow("barangPromo", i)}
+          total={{ key: "estimasiTotal", label: "TOTAL BIAYA BARANG PROMOSI", value: formatRupiah((editForm.barangPromo ?? []).reduce((s: number, r: any) => s + (Number(r.estimasiTotal) || 0), 0)) }}
+        />
       )}
       <AddRowButton
         onClick={() => addRow("barangPromo", { namaBarang: "", satuan: "", qty: 0, hargaUnit: 0, estimasiTotal: 0 })}
@@ -1124,55 +1064,32 @@ export default function ExcelReplicaBody({
         <div style={{ flex: isMobile ? "1 1 100%" : "1 1 480px", minWidth: 0 }}>
           {isMobile ? (
             <div style={{ padding: "4px 6px" }}>
+              <MobileColumnEditor columns={tableColumns.brandjln} config={editForm.tabelKustom?.brandjln} onConfig={setTableConfig("brandjln")} />
               <MobileCardList
                 rows={editForm.brandjln ?? []}
                 onRemove={(i) => removeRow("brandjln", i)}
                 cardTitle={(row, i) => row.Programjln || `Program ${i + 1}`}
-                getFields={(row, i) => [
-                  { label: "Program yang Dijalankan", full: true, render: () => <MobileTextInput value={row.Programjln ?? ""} onChange={(v) => handleTableChange("brandjln", i, "Programjln", v)} /> },
-                  { label: "QTY (Bks)", render: () => <MobileNumberInput value={row.qtybks ?? ""} onChange={(v) => handleTableChange("brandjln", i, "qtybks", v)} /> },
-                  { label: "Harga / Bks", render: () => <MobileCurrencyInput value={row.hrgbks ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("brandjln", i, "hrgbks", v)} /> },
-                  { label: "Total Nominal", render: () => <MobileCurrencyInput value={row.Nominal ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("brandjln", i, "Nominal", Number(v))} /> },
-                ]}
+                getFields={(row, i) => mobileFields("brandjln", i, [
+                  { key: "Programjln", label: "Program yang Dijalankan", full: true, render: () => <MobileTextInput value={row.Programjln ?? ""} onChange={(v) => handleTableChange("brandjln", i, "Programjln", v)} /> },
+                  { key: "qtybks", label: "QTY (Bks)", render: () => <MobileNumberInput value={row.qtybks ?? ""} onChange={(v) => handleTableChange("brandjln", i, "qtybks", v)} /> },
+                  { key: "hrgbks", label: "Harga / Bks", render: () => <MobileCurrencyInput value={row.hrgbks ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("brandjln", i, "hrgbks", v)} /> },
+                  { key: "Nominal", label: "Total Nominal", render: () => <MobileCurrencyInput value={row.Nominal ?? ""} formatRupiah={formatRupiah} onChange={(v) => handleTableChange("brandjln", i, "Nominal", Number(v))} /> },
+                ])}
               />
               {!!(editForm.brandjln ?? []).length && (
                 <MobileSummaryList bold rows={[{ label: "TOTAL", value: formatRupiah ? formatRupiah(editForm.brandjln.reduce((s: number, r: any) => s + (r.Nominal || 0), 0)) : "" }]} />
               )}
             </div>
           ) : (
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead>
-                <tr>
-                  <GreenTh minWidth={30}>No.</GreenTh>
-                  <GreenTh minWidth={200}>PROGRAM YANG DIJALANKAN</GreenTh>
-                  <GreenTh minWidth={70}>QTY (BKS)</GreenTh>
-                  <GreenTh minWidth={90}>HARGA / BKS</GreenTh>
-                  <GreenTh minWidth={110}>TOTAL NOMINAL</GreenTh>
-                  <DeleteTh />
-                </tr>
-              </thead>
-              <tbody>
-                {(editForm.brandjln ?? []).map((row: any, i: number) => (
-                  <tr key={row.id ?? i}>
-                    <td style={{ ...cellBase, textAlign: "center" }}>{i + 1}</td>
-                    <EditableCell value={row.Programjln ?? ""} onChange={(v) => handleTableChange("brandjln", i, "Programjln", v)} />
-                    <EditableCell value={row.qtybks ?? ""} onChange={(v) => handleTableChange("brandjln", i, "qtybks", v)} align="right" />
-                    <EditableCell value={row.hrgbks ?? ""} onChange={(v) => handleTableChange("brandjln", i, "hrgbks", v)} currency formatRupiah={formatRupiah} align="right" />
-                    <EditableCell value={row.Nominal ?? ""} onChange={(v) => handleTableChange("brandjln", i, "Nominal", Number(v))} currency formatRupiah={formatRupiah} align="right" />
-                    <DeleteCell onClick={() => removeRow("brandjln", i)} />
-                  </tr>
-                ))}
-              </tbody>
-              {!!(editForm.brandjln ?? []).length && (
-                <tfoot>
-                  <TotalRow
-                    label="TOTAL"
-                    colSpanBefore={4}
-                    value={formatRupiah ? formatRupiah(editForm.brandjln.reduce((s: number, r: any) => s + (r.Nominal || 0), 0)) : ""}
-                  />
-                </tfoot>
-              )}
-            </table>
+            <FlexTable
+          numbered
+          columns={tableColumns.brandjln}
+          rows={editForm.brandjln ?? []}
+          config={editForm.tabelKustom?.brandjln}
+          onConfig={setTableConfig("brandjln")}
+          onRemoveRow={(i) => removeRow("brandjln", i)}
+          total={{ key: "Nominal", label: "TOTAL", value: formatRupiah((editForm.brandjln ?? []).reduce((s: number, r: any) => s + (Number(r.Nominal) || 0), 0)) }}
+        />
           )}
           <AddRowButton
             onClick={() => addRow("brandjln", { Programjln: "", qtybks: 0, hrgbks: 0, Nominal: 0 })}
