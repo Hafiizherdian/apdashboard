@@ -5,6 +5,7 @@ import { tk, Theme } from "@/components/layout/share";
 import { KpiMini } from "@/components/ui/KpiMini";
 import { Card } from "@/components/ui/Card";
 import { Files, FileSearchCorner } from 'lucide-react';
+import { Pie, PieChart, Sector, Cell, ResponsiveContainer, PieSectorDataItem } from 'recharts';
 import {
   ActionPlanFilterBar,
   DEFAULT_AP_FILTER_STATE,
@@ -27,6 +28,11 @@ interface SummaryData {
 
 interface KategoriPoint {
   kategori: string;
+  total: number;
+}
+
+interface RegionalPoint {
+  area: string;
   total: number;
 }
 
@@ -89,7 +95,7 @@ function KategoriBarChart({ theme, data, loading }: { theme: Theme; data: Katego
                 key={i}
                 onMouseEnter={() => setHoverIdx(i)}
                 onMouseLeave={() => setHoverIdx(null)}
-                style={{ flex: 1, position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: CHART_H, cursor: 'pointer' }}
+                style={{ flex: 1, minWidth: 0, position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: CHART_H, cursor: 'pointer' }}
               >
                 {/* Tooltip */}
                 {isHovered && (
@@ -126,14 +132,30 @@ function KategoriBarChart({ theme, data, loading }: { theme: Theme; data: Katego
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 10, marginTop: 10, paddingTop: 10, borderTop: `1px solid ${t.border}` }}>
+      <div style={{ display: 'flex', gap: 6, marginTop: 10, paddingTop: 10, borderTop: `1px solid ${t.border}` }}>
         {data.map((d, i) => (
           <div
             key={i}
-            style={{ flex: 1, textAlign: 'center', fontSize: 9, color: hoverIdx === i ? t.text : t.textMuted, fontFamily: 'IBM Plex Mono, monospace', overflow: 'hidden', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, transition: 'color 0.15s' }}
+            title={d.kategori}
+            onMouseEnter={() => setHoverIdx(i)}
+            onMouseLeave={() => setHoverIdx(null)}
+            style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, cursor: 'pointer' }}
           >
             <span style={{ width: 6, height: 6, borderRadius: 2, background: palette[i % palette.length], flexShrink: 0, opacity: hoverIdx === i ? 1 : 0.7 }} />
-            {truncateLabel(d.kategori)}
+            <span
+              style={{
+                fontSize: 9,
+                color: hoverIdx === i ? t.text : t.textMuted,
+                fontFamily: 'IBM Plex Mono, monospace',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                minWidth: 0,
+                transition: 'color 0.15s',
+              }}
+            >
+              {d.kategori}
+            </span>
           </div>
         ))}
       </div>
@@ -227,6 +249,144 @@ function StatusPieChart({ theme, summary, loading }: { theme: Theme; summary: Su
   );
 }
 
+// ============================================================
+// CHART: Jumlah Action Plan per Regional (pie chart, recharts)
+// ============================================================
+function RegionalPieChart({ theme, data, loading }: { theme: Theme; data: RegionalPoint[]; loading: boolean }) {
+  const t = tk[theme];
+
+  // Palet warna diambil dari token tema biar konsisten sama chart lain
+  const palette = [
+    t.card1accent,
+    t.chipGreen.text,
+    t.chipRed.text,
+    t.chipSlate.text,
+    t.blue.text,
+    t.green.text,
+  ];
+
+  if (loading) {
+    return (
+      <div style={{ height: 320, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px dashed ${t.border}`, borderRadius: 10, background: t.cardbg }}>
+        <span style={{ fontSize: 12, color: t.textMuted, fontFamily: 'IBM Plex Mono, monospace' }}>Memuat data...</span>
+      </div>
+    );
+  }
+
+  const total = data.reduce((s, d) => s + d.total, 0);
+
+  if (!data.length || total === 0) {
+    return (
+      <div style={{ height: 320, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px dashed ${t.border}`, borderRadius: 10, background: t.cardbg }}>
+        <span style={{ fontSize: 12, color: t.textMuted, fontFamily: 'IBM Plex Mono, monospace' }}>Belum ada data regional.</span>
+      </div>
+    );
+  }
+
+  const RADIAN = Math.PI / 180;
+
+  const renderActiveShape = (props: PieSectorDataItem) => {
+    const { cx: cxRaw, cy: cyRaw, midAngle, innerRadius, outerRadius, startAngle, endAngle, fill, payload, percent, value } = props;
+    const cx = cxRaw ?? 0;
+    const cy = cyRaw ?? 0;
+    const or = outerRadius ?? 0;
+
+    const sin = Math.sin(-RADIAN * (midAngle ?? 0));
+    const cos = Math.cos(-RADIAN * (midAngle ?? 0));
+    // titik awal garis, nempel di tepi luar sektor
+    const sx = cx + (or + 8) * cos;
+    const sy = cy + (or + 8) * sin;
+    // titik tekuk garis
+    const mx = cx + (or + 24) * cos;
+    const my = cy + (or + 24) * sin;
+    // ujung garis mendatar
+    const ex = mx + (cos >= 0 ? 1 : -1) * 16;
+    const ey = my;
+    const textAnchor = cos >= 0 ? 'start' : 'end';
+
+    return (
+      <g>
+        {/* Sektor aktif, sedikit lebih tebal dari yang lain */}
+        <Sector
+          cx={cx}
+          cy={cy}
+          innerRadius={innerRadius}
+          outerRadius={outerRadius}
+          startAngle={startAngle}
+          endAngle={endAngle}
+          fill={fill}
+        />
+        {/* Cincin tipis di luar sektor aktif, sebagai penanda hover */}
+        <Sector
+          cx={cx}
+          cy={cy}
+          startAngle={startAngle}
+          endAngle={endAngle}
+          innerRadius={or + 4}
+          outerRadius={or + 7}
+          fill={fill}
+        />
+        {/* Garis penunjuk ke label */}
+        <path d={`M${sx},${sy}L${mx},${my}L${ex},${ey}`} stroke={fill} fill="none" />
+        <circle cx={ex} cy={ey} r={2} fill={fill} stroke="none" />
+        <text
+          x={ex + (cos >= 0 ? 1 : -1) * 8}
+          y={ey - 4}
+          textAnchor={textAnchor}
+          fill={t.text}
+          style={{ fontSize: 11, fontWeight: 700, fontFamily: 'IBM Plex Mono, monospace' }}
+        >
+          {payload?.area}
+        </text>
+        <text
+          x={ex + (cos >= 0 ? 1 : -1) * 8}
+          y={ey + 12}
+          textAnchor={textAnchor}
+          fill={t.textMuted}
+          style={{ fontSize: 9, fontFamily: 'IBM Plex Mono, monospace' }}
+        >
+          {value} AP ({((percent ?? 0) * 100).toFixed(1)}%)
+        </text>
+      </g>
+    );
+  };
+
+  return (
+    <div style={{ height: 320, border: `1px solid ${t.borderCard}`, borderRadius: 10, background: t.cardbg, padding: 12, display: 'flex', flexDirection: 'column' }}>
+      <div style={{ flex: 1, minHeight: 0 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart margin={{ top: 34, right: 30, bottom: 34, left: 30 }}>
+            <Pie
+              data={data}
+              dataKey="total"
+              nameKey="area"
+              cx="50%"
+              cy="50%"
+              innerRadius="52%"
+              outerRadius="72%"
+              activeShape={renderActiveShape}
+              isAnimationActive={true}
+            >
+              {data.map((_, i) => (
+                <Cell key={i} fill={palette[i % palette.length]} stroke={t.cardbg} strokeWidth={2} />
+              ))}
+            </Pie>
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8, paddingTop: 8, borderTop: `1px solid ${t.border}`, justifyContent: 'center' }}>
+        {data.map((d, i) => (
+          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, color: t.textMuted, fontFamily: 'IBM Plex Mono, monospace' }}>
+            <span style={{ width: 6, height: 6, borderRadius: 2, background: palette[i % palette.length] }} />
+            {truncateLabel(d.area)} ({d.total})
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Overview({ theme }: { theme: Theme }) {
   const t = tk[theme];
 
@@ -268,6 +428,9 @@ function Overview({ theme }: { theme: Theme }) {
   const [kategoriData, setKategoriData] = useState<KategoriPoint[]>([]);
   const [kategoriLoading, setKategoriLoading] = useState(false);
 
+  const [regionalData, setRegionalData] = useState<RegionalPoint[]>([]);
+  const [regionalLoading, setRegionalLoading] = useState(false);
+
   const fetchSummary = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -302,10 +465,27 @@ function Overview({ theme }: { theme: Theme }) {
     }
   }, [filters]);
 
+  const fetchRegionalData = useCallback(async () => {
+    setRegionalLoading(true);
+    try {
+      const qs = new URLSearchParams(filterStateToParams(filters));
+      const res = await fetch(`/api/action-plan/regional?${qs.toString()}`);
+      if (!res.ok) throw new Error("Gagal mengambil data regional");
+      const json = await res.json();
+      setRegionalData((json.data as RegionalPoint[]) ?? []);
+    } catch (err) {
+      console.error(err);
+      setRegionalData([]);
+    } finally {
+      setRegionalLoading(false);
+    }
+  }, [filters]);
+
   useEffect(() => {
     fetchSummary();
     fetchKategoriData();
-  }, [fetchSummary, fetchKategoriData]);
+    fetchRegionalData();
+  }, [fetchSummary, fetchKategoriData, fetchRegionalData]);
 
   const realisasiRate =
     summary && summary.totalActionPlan > 0
@@ -314,7 +494,7 @@ function Overview({ theme }: { theme: Theme }) {
 
   // Konfigurasi dinamis untuk kolom Grid
   const kpiGridCols = isMobile ? 'repeat(2, 1fr)' : isTablet ? 'repeat(3, 1fr)' : 'repeat(7, 1fr)';
-  const chartGridCols = (isMobile || isTablet) ? '1fr' : 'repeat(2, 1fr)';
+  const chartGridCols = (isMobile || isTablet) ? '1fr' : 'repeat(3, 1fr)';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: GAP }}>
@@ -348,6 +528,10 @@ function Overview({ theme }: { theme: Theme }) {
 
         <Card theme={theme} title="Status AP" color={t.green.text} accent={t.green.text} icon={<FileSearchCorner size={12} color={t.green.text} />}>
           <StatusPieChart theme={theme} summary={summary} loading={loading} />
+        </Card>
+
+        <Card theme={theme} title="AP per Regional" color={t.card1text} accent={t.card1accent} icon={<Files size={12} color={t.card1accent} />}>
+          <RegionalPieChart theme={theme} data={regionalData} loading={regionalLoading} />
         </Card>
       </div>
     </div>

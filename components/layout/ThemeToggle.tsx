@@ -52,7 +52,7 @@ function ThemeToggle({ theme, setTheme, compact = false }: ThemeToggleProps) {
         display: 'flex',
         alignItems: 'center',
         gap: 16, // Jarak antara switch dan teks diperbesar
-        padding: '10px 28px 10px 12px', // Padding luar jauh lebih lega
+        padding: '6px 12px 6px 12px', // Padding luar jauh lebih lega
         background: t.toggleBg || (isDark ? '#1e293b' : '#f4f6f8'), // Sedikit abu-abu terang sesuai gambar
         border: `1px solid ${t.toggleBorder || (isDark ? '#334155' : '#e2e8f0')}`,
         borderRadius: 999, // Membulat sempurna (pill shape)
@@ -68,7 +68,7 @@ function ThemeToggle({ theme, setTheme, compact = false }: ThemeToggleProps) {
           position: 'relative',
           display: 'inline-flex',
           width: 80, // Lebar track diperbesar
-          height: 32, // Tinggi track diperbesar
+          height: 16, // Tinggi track diperbesar
           borderRadius: 32,
           background: isDark ? '#0f172a' : '#cbd5e1', // Warna track saat light agak gelap/abu seperti gambar
           flexShrink: 0,

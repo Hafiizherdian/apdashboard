@@ -991,39 +991,39 @@ export async function getActionPlanByKategori(
   }));
 }
 
-// export interface ActionPlanByRegionalPoint {
-//   area: string;  // nama regional — dinamai "area" biar match sama tipe RegionalPoint di frontend
-//   total: number;
-// }
+export interface ActionPlanByRegionalPoint {
+  area: string;  // nama regional — dinamai "area" biar match sama tipe RegionalPoint di frontend
+  total: number;
+}
 
-// export async function getActionPlanByRegional(
-//   filters: ActionPlanFilters | undefined,
-//   limit = 20
-// ): Promise<ActionPlanByRegionalPoint[]> {
-//   const params: unknown[] = [];
-//   const filterClause = buildFilterClause(filters, params, "ap");
-//   const whereClause = filterClause ? `WHERE ${filterClause}` : "";
+export async function getActionPlanByRegional(
+  filters: ActionPlanFilters | undefined,
+  limit = 20
+): Promise<ActionPlanByRegionalPoint[]> {
+  const params: unknown[] = [];
+  const filterClause = buildFilterClause(filters, params, "ap");
+  const whereClause = filterClause ? `WHERE ${filterClause}` : "";
 
-//   params.push(Math.min(50, Math.max(1, limit)));
-//   const limitIdx = params.length;
+  params.push(Math.min(50, Math.max(1, limit)));
+  const limitIdx = params.length;
 
-//   const res = await pool.query(
-//     `
-//     SELECT
-//       COALESCE(r.name, '(Tanpa Regional)') AS area,
-//       COUNT(*)::int AS total
-//     FROM action_plans ap
-//     LEFT JOIN regionals r ON r.id = ap.regional_id
-//     ${whereClause}
-//     GROUP BY 1
-//     ORDER BY total DESC, area ASC
-//     LIMIT $${limitIdx}
-//     `,
-//     params
-//   );
+  const res = await pool.query(
+    `
+    SELECT
+      COALESCE(r.name, '(Tanpa Regional)') AS area,
+      COUNT(*)::int AS total
+    FROM action_plans ap
+    LEFT JOIN regionals r ON r.id = ap.regional_id
+    ${whereClause}
+    GROUP BY 1
+    ORDER BY total DESC, area ASC
+    LIMIT $${limitIdx}
+    `,
+    params
+  );
 
-//   return res.rows.map((r) => ({
-//     area: r.area,
-//     total: r.total,
-//   }));
-// }
+  return res.rows.map((r) => ({
+    area: r.area,
+    total: r.total,
+  }));
+}
