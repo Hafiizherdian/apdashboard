@@ -48,7 +48,50 @@ const CURRENCY_HEADER_KEYWORDS = ["harga", "biaya", "nominal", "imbalan", "rp", 
 function isCurrencyColumn(header: string | undefined): boolean {
   if (!header) return false;
   const h = header.toLowerCase();
-  return CURRENCY_HEADER_KEYWORDS.some((k) => h.includes(k));
+  // "rp" harus berdiri sendiri, supaya header seperti "Terpakai" tidak dianggap Rupiah.
+  return CURRENCY_HEADER_KEYWORDS.some((k) => (k === "rp" ? /\brp\b/.test(h) : h.includes(k)));
+}
+
+// ============================================================
+// Helper kolom: header, semua baris, dan total harus selalu sejajar
+// ============================================================
+type Cell = MekanismeSubProgram["rows"][number][number];
+
+function getColCount(sub: MekanismeSubProgram): number {
+  return Math.max(sub.headerKolom.length, sub.totalRow?.length ?? 0, ...sub.rows.map((r) => r.length), 1);
+}
+
+function padTo<T>(arr: T[], length: number, fill: T): T[] {
+  return Array.from({ length }, (_, i) => arr[i] ?? fill);
+}
+
+/** Terapkan satu operasi kolom ke header, baris, dan total sekaligus. */
+function mapColumns(sub: MekanismeSubProgram, op: <T>(arr: T[], fill: T) => T[]): MekanismeSubProgram {
+  const n = getColCount(sub);
+  return {
+    ...sub,
+    headerKolom: op(padTo(sub.headerKolom, n, ""), ""),
+    rows: sub.rows.map((r) => op(padTo(r, n, null as Cell), null as Cell)),
+    totalRow: sub.totalRow?.length ? op(padTo(sub.totalRow, n, null as any), null as any) : sub.totalRow,
+  };
+}
+
+const insertColumn = (sub: MekanismeSubProgram, at: number) =>
+  mapColumns(sub, <T,>(arr: T[], fill: T) => [...arr.slice(0, at), fill, ...arr.slice(at)]);
+
+const removeColumn = (sub: MekanismeSubProgram, at: number) =>
+  mapColumns(sub, <T,>(arr: T[]) => arr.filter((_, i) => i !== at));
+
+const moveColumn = (sub: MekanismeSubProgram, from: number, to: number) =>
+  mapColumns(sub, <T,>(arr: T[]) => {
+    const next = [...arr];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    return next;
+  });
+
+function columnHasData(sub: MekanismeSubProgram, col: number): boolean {
+  return [...sub.rows, sub.totalRow ?? []].some((r) => String(r[col] ?? "").trim() !== "");
 }
 
 function SectionBar({ children }: { children: React.ReactNode }) {
@@ -69,6 +112,52 @@ function AddRowButton({ onClick, label = "+ Tambah Baris" }: { onClick: () => vo
       >
         {label}
       </button>
+    </div>
+  );
+}
+
+/** Tombol kecil di atas header: geser kiri/kanan, sisipkan, hapus kolom. */
+function ColumnToolbar({
+  index,
+  colCount,
+  onInsert,
+  onRemove,
+  onMove,
+}: {
+  index: number;
+  colCount: number;
+  onInsert: (at: number) => void;
+  onRemove: (col: number) => void;
+  onMove: (from: number, to: number) => void;
+}) {
+  const button = (label: string, title: string, onClick: () => void, disabled = false, color: string = C.text) => (
+    <button
+      type="button"
+      title={title}
+      aria-label={title}
+      onClick={onClick}
+      disabled={disabled}
+      style={{
+        border: "none",
+        background: "transparent",
+        color,
+        cursor: disabled ? "default" : "pointer",
+        opacity: disabled ? 0.3 : 1,
+        fontWeight: 700,
+        fontSize: 14,
+        padding: "2px 6px",
+      }}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div style={{ display: "flex", justifyContent: "center", gap: 2 }}>
+      {button("‹", "Geser kolom ke kiri", () => onMove(index, index - 1), index === 0)}
+      {button("›", "Geser kolom ke kanan", () => onMove(index, index + 1), index === colCount - 1)}
+      {button("+", "Sisipkan kolom di kanan", () => onInsert(index + 1))}
+      {button("×", "Hapus kolom", () => onRemove(index), colCount <= 1, C.red)}
     </div>
   );
 }
@@ -119,6 +208,12 @@ function CurrencyCellInput({
   );
 }
 
+type ColumnActions = {
+  onInsertColumn: (at: number) => void;
+  onRemoveColumn: (col: number) => void;
+  onMoveColumn: (from: number, to: number) => void;
+};
+
 // ============================================================
 // MOBILE: header-kolom editor (dinamis) + row cards + total card
 // ============================================================
@@ -126,15 +221,18 @@ function MobileHeaderEditor({
   headerKolom,
   colCount,
   onChangeHeader,
+  onInsertColumn,
+  onRemoveColumn,
+  onMoveColumn,
 }: {
   headerKolom: string[];
   colCount: number;
   onChangeHeader: (colIdx: number, value: string) => void;
-}) {
+} & ColumnActions) {
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "8px", background: "#FAFAFA", borderBottom: `1px solid ${C.border}` }}>
       {Array.from({ length: colCount }).map((_, i) => (
-        <div key={i} style={{ flex: "1 1 110px", minWidth: 100 }}>
+        <div key={i} style={{ flex: "1 1 130px", minWidth: 120 }}>
           <label style={{ display: "block", fontSize: 10, color: "#666", marginBottom: 2, fontWeight: 700 }}>Kolom {i + 1}</label>
           <input
             value={headerKolom[i] ?? ""}
@@ -142,6 +240,7 @@ function MobileHeaderEditor({
             style={{ ...mobileInputStyle, fontSize: 12, fontWeight: 600, padding: "5px 6px" }}
             placeholder="-"
           />
+          <ColumnToolbar index={i} colCount={colCount} onInsert={onInsertColumn} onRemove={onRemoveColumn} onMove={onMoveColumn} />
         </div>
       ))}
     </div>
@@ -222,7 +321,7 @@ function MobileTotalCard({
 }) {
   if (!totalRow.length) return null;
   return (
-    <div style={{ margin: "0 8px 8px", border: `1px solid ${C.greenBorder ?? "#BFBF00"}`, borderRadius: 8, overflow: "hidden" }}>
+    <div style={{ margin: "0 8px 8px", border: `1px solid ${C.greenBorder}`, borderRadius: 8, overflow: "hidden" }}>
       <div style={{ background: C.totalRow, padding: "6px 10px", fontSize: 12, fontWeight: 700 }}>TOTAL</div>
       <div style={{ padding: "8px 10px", display: "flex", flexDirection: "column", gap: 6, background: C.yellow }}>
         {Array.from({ length: colCount }).map((_, ci) => (
@@ -256,6 +355,9 @@ function EditableMiniTable({
   onChangeTotal,
   onAddRow,
   onRemoveRow,
+  onInsertColumn,
+  onRemoveColumn,
+  onMoveColumn,
   formatRupiah,
   isMobile,
 }: {
@@ -267,14 +369,22 @@ function EditableMiniTable({
   onRemoveRow: (rowIdx: number) => void;
   formatRupiah?: (v: number) => string;
   isMobile?: boolean;
-}) {
-  const colCount = Math.max(sub.headerKolom.length, sub.totalRow?.length ?? 0, ...sub.rows.map((r) => r.length), 1);
+} & ColumnActions) {
+  const colCount = getColCount(sub);
   const currencyCols = Array.from({ length: colCount }).map((_, i) => isCurrencyColumn(sub.headerKolom[i]));
+  const columnActions = { onInsertColumn, onRemoveColumn, onMoveColumn };
+
+  const buttons = (
+    <div style={{ display: "flex", flexWrap: "wrap" }}>
+      <AddRowButton onClick={onAddRow} />
+      <AddRowButton onClick={() => onInsertColumn(colCount)} label="+ Tambah Kolom" />
+    </div>
+  );
 
   if (isMobile) {
     return (
       <div style={{ border: `1px solid ${C.border}`, borderRadius: 8, overflow: "hidden", margin: "0 0 4px" }}>
-        <MobileHeaderEditor headerKolom={sub.headerKolom} colCount={colCount} onChangeHeader={onChangeHeader} />
+        <MobileHeaderEditor headerKolom={sub.headerKolom} colCount={colCount} onChangeHeader={onChangeHeader} {...columnActions} />
         <MobileRowCards
           rows={sub.rows}
           colCount={colCount}
@@ -294,89 +404,92 @@ function EditableMiniTable({
             formatRupiah={formatRupiah}
           />
         )}
-        <AddRowButton onClick={onAddRow} />
+        {buttons}
       </div>
     );
   }
 
   return (
     <div>
-      <table style={{ width: "100%", borderCollapse: "collapse" }}>
-        <thead>
-          <tr>
-            {Array.from({ length: colCount }).map((_, i) => (
-              <th key={i} style={{ ...cellBase, background: C.green, borderColor: C.greenBorder, fontWeight: 700 }}>
-                <input
-                  value={sub.headerKolom[i] ?? ""}
-                  onChange={(e) => onChangeHeader(i, e.target.value)}
-                  style={{ ...inputStyle, fontWeight: 700 }}
-                  placeholder="-"
-                />
-              </th>
-            ))}
-            <th style={{ ...cellBase, background: C.green, borderColor: C.greenBorder, width: 28 }} />
-          </tr>
-        </thead>
-        <tbody>
-          {sub.rows.map((row, ri) => (
-            <tr key={ri}>
-              {Array.from({ length: colCount }).map((_, ci) => (
-                <td key={ci} style={cellBase}>
-                  {currencyCols[ci] ? (
-                    <CurrencyCellInput
-                      value={row[ci] ?? ""}
-                      onChange={(v) => onChangeCell(ri, ci, v)}
-                      formatRupiah={formatRupiah}
-                    />
-                  ) : (
-                    <input
-                      value={row[ci] ?? ""}
-                      onChange={(e) => onChangeCell(ri, ci, e.target.value)}
-                      style={inputStyle}
-                    />
-                  )}
-                </td>
-              ))}
-              <td style={{ ...cellBase, width: 28, textAlign: "center" }}>
-                <button
-                  type="button"
-                  onClick={() => onRemoveRow(ri)}
-                  title="Hapus baris"
-                  style={{ border: "none", background: "transparent", color: C.red, cursor: "pointer", fontWeight: 700, fontSize: 15, padding: "4px 6px" }}
-                >
-                  ×
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-        {sub.totalRow && sub.totalRow.length > 0 && (
-          <tfoot>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
             <tr>
-              {Array.from({ length: colCount }).map((_, ci) => (
-                <td key={ci} style={{ ...cellBase, background: ci === 0 ? C.totalRow : C.yellow, fontWeight: 700 }}>
-                  {currencyCols[ci] ? (
-                    <CurrencyCellInput
-                      value={sub.totalRow?.[ci] ?? ""}
-                      onChange={(v) => onChangeTotal(ci, v)}
-                      formatRupiah={formatRupiah}
-                      bold
-                    />
-                  ) : (
-                    <input
-                      value={sub.totalRow?.[ci] ?? ""}
-                      onChange={(e) => onChangeTotal(ci, e.target.value)}
-                      style={{ ...inputStyle, fontWeight: 700 }}
-                    />
-                  )}
-                </td>
+              {Array.from({ length: colCount }).map((_, i) => (
+                <th key={i} style={{ ...cellBase, background: C.green, borderColor: C.greenBorder, fontWeight: 700, minWidth: 110 }}>
+                  <ColumnToolbar index={i} colCount={colCount} onInsert={onInsertColumn} onRemove={onRemoveColumn} onMove={onMoveColumn} />
+                  <input
+                    value={sub.headerKolom[i] ?? ""}
+                    onChange={(e) => onChangeHeader(i, e.target.value)}
+                    style={{ ...inputStyle, fontWeight: 700 }}
+                    placeholder="Nama kolom"
+                  />
+                </th>
               ))}
-              <td style={{ ...cellBase, background: C.totalRow, width: 28 }} />
+              <th style={{ ...cellBase, background: C.green, borderColor: C.greenBorder, width: 28 }} />
             </tr>
-          </tfoot>
-        )}
-      </table>
-      <AddRowButton onClick={onAddRow} />
+          </thead>
+          <tbody>
+            {sub.rows.map((row, ri) => (
+              <tr key={ri}>
+                {Array.from({ length: colCount }).map((_, ci) => (
+                  <td key={ci} style={cellBase}>
+                    {currencyCols[ci] ? (
+                      <CurrencyCellInput
+                        value={row[ci] ?? ""}
+                        onChange={(v) => onChangeCell(ri, ci, v)}
+                        formatRupiah={formatRupiah}
+                      />
+                    ) : (
+                      <input
+                        value={row[ci] ?? ""}
+                        onChange={(e) => onChangeCell(ri, ci, e.target.value)}
+                        style={inputStyle}
+                      />
+                    )}
+                  </td>
+                ))}
+                <td style={{ ...cellBase, width: 28, textAlign: "center" }}>
+                  <button
+                    type="button"
+                    onClick={() => onRemoveRow(ri)}
+                    title="Hapus baris"
+                    style={{ border: "none", background: "transparent", color: C.red, cursor: "pointer", fontWeight: 700, fontSize: 15, padding: "4px 6px" }}
+                  >
+                    ×
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          {sub.totalRow && sub.totalRow.length > 0 && (
+            <tfoot>
+              <tr>
+                {Array.from({ length: colCount }).map((_, ci) => (
+                  <td key={ci} style={{ ...cellBase, background: ci === 0 ? C.totalRow : C.yellow, fontWeight: 700 }}>
+                    {currencyCols[ci] ? (
+                      <CurrencyCellInput
+                        value={sub.totalRow?.[ci] ?? ""}
+                        onChange={(v) => onChangeTotal(ci, v)}
+                        formatRupiah={formatRupiah}
+                        bold
+                      />
+                    ) : (
+                      <input
+                        value={sub.totalRow?.[ci] ?? ""}
+                        onChange={(e) => onChangeTotal(ci, e.target.value)}
+                        style={{ ...inputStyle, fontWeight: 700 }}
+                      />
+                    )}
+                  </td>
+                ))}
+                <td style={{ ...cellBase, background: C.totalRow, width: 28 }} />
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
+      {buttons}
     </div>
   );
 }
@@ -428,6 +541,8 @@ function EditableNotesList({
  * Versi EDITABLE dari detail sheet ke-2 ("MEKANISME PROGRAM").
  * Dipakai di halaman Entri (mode edit), berbeda dari ActionPlanMekanismeDetail
  * yang read-only (dipakai di halaman View/Detail).
+ *
+ * Baris DAN kolom bisa ditambah/dihapus; kolom juga bisa digeser.
  *
  * `formatRupiah` opsional: kalau diisi, kolom yang headernya mengandung kata kunci
  * currency (lihat CURRENCY_HEADER_KEYWORDS) dirender sebagai input bergaya Rupiah.
@@ -488,7 +603,7 @@ export default function ActionPlanMekanismeDetailEdit({
             }
             onChangeHeader={(ci, v) =>
               updateSub(si, (s) => {
-                const headerKolom = [...s.headerKolom];
+                const headerKolom = padTo(s.headerKolom, getColCount(s), "");
                 headerKolom[ci] = v;
                 return { ...s, headerKolom };
               })
@@ -503,12 +618,19 @@ export default function ActionPlanMekanismeDetailEdit({
             onAddRow={() =>
               updateSub(si, (s) => ({
                 ...s,
-                rows: [...s.rows, new Array(Math.max(s.headerKolom.length, 1)).fill(null)],
+                rows: [...s.rows, new Array(getColCount(s)).fill(null)],
               }))
             }
             onRemoveRow={(ri) =>
               updateSub(si, (s) => ({ ...s, rows: s.rows.filter((_, i) => i !== ri) }))
             }
+            onInsertColumn={(at) => updateSub(si, (s) => insertColumn(s, at))}
+            onMoveColumn={(from, to) => updateSub(si, (s) => moveColumn(s, from, to))}
+            onRemoveColumn={(col) => {
+              const name = sub.headerKolom[col] || `Kolom ${col + 1}`;
+              if (columnHasData(sub, col) && !window.confirm(`Hapus "${name}" beserta isinya?`)) return;
+              updateSub(si, (s) => removeColumn(s, col));
+            }}
           />
 
           <EditableNotesList
