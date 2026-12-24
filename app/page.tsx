@@ -4,9 +4,9 @@ import { useState, useEffect } from 'react';
 import { AuthProvider } from '@/lib/auth/AuthContext';
 import { Sidebar, TabId } from '@/components/layout/sidebar';
 import { tk, Theme } from '@/components/layout/share';
-import Overview from '@/menu/Overview';
-import DataAP from '@/menu/DataAP';
-import EntriAP from '@/menu/EntriAP';
+import Overview from '@/components/menu/Overview';
+import DataAP from '@/components/menu/DataAP';
+import EntriAP from '@/components/menu/EntriAP';
 
 function DashboardContent() {
   const [activeTab, setActiveTab] = useState<TabId>('Overview');
