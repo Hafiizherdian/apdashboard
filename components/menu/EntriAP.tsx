@@ -15,6 +15,7 @@ import {
 import ExcelReplicaBody from "@/components/apreplica"
 import EvaluasiReplicaBody from "@/components/features/evaluasi/evaluasireplica"
 import { Table, TableColumn } from "@/components/ui/Table";
+import { FolderTabs } from "@/components/ui/FolderTabs";
 
 // ---------- Types ----------
 
@@ -855,59 +856,21 @@ const sortedItems = [...items].sort((a, b) => {
               </div>
             </div>
 
-            {/* Tombol Tab Action Plan / Evaluasi */}
-            {!loadingDetail && detail && (
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setDetailPage("ap")}
-                  className="cursor-pointer"
-                  style={{
-                    padding: '6px 14px',
-                    borderRadius: 8,
-                    fontSize: 12,
-                    fontWeight: 600,
-                    border: `1px solid ${detailPage === "ap" ? t.emerald.text : t.border}`,
-                    background: detailPage === "ap" ? t.emerald.bg : 'transparent',
-                    color: detailPage === "ap" ? t.emerald.text : t.textSub,
-                  }}
-                >
-                  Detail Program
-                </button>
-                <button
-                  onClick={() => setDetailPage("evaluasi")}
-                  className="cursor-pointer"
-                  style={{
-                    padding: '6px 14px',
-                    borderRadius: 8,
-                    fontSize: 12,
-                    fontWeight: 600,
-                    border: `1px solid ${detailPage === "evaluasi" ? t.emerald.text : t.border}`,
-                    background: detailPage === "evaluasi" ? t.emerald.bg : 'transparent',
-                    color: detailPage === "evaluasi" ? t.emerald.text : t.textSub,
-                  }}
-                >
-                  Evaluasi
-                </button>
-              </div>
-            )}
           </div>
 
-          {/* Section nav */}
+          {/* Tab Action Plan / Evaluasi */}
           {!loadingDetail && detail && (
-            <div
-              className="shrink-0 flex gap-1.5 overflow-x-auto px-4 py-2"
-              style={{ backgroundColor: t.headerbg, borderBottom: `1px solid ${t.border}`, WebkitOverflowScrolling: "touch" }}
-            >
-              {/* {DETAIL_SECTIONS.map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => scrollToSection(s.id)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer"
-                  style={{ backgroundColor: t.chipSlate.bg, color: t.chipSlate.text, border: `1px solid ${t.chipSlate.border}` }}
-                >
-                  {s.label}
-                </button>
-              ))} */}
+            <div className="shrink-0" style={{ backgroundColor: t.headerbg }}>
+              <FolderTabs
+                theme={theme}
+                ariaLabel="Bagian detail action plan"
+                value={detailPage}
+                onChange={setDetailPage}
+                tabs={[
+                  { id: "ap", label: "Detail Program" },
+                  { id: "evaluasi", label: "Evaluasi" },
+                ]}
+              />
             </div>
           )}
 
@@ -987,7 +950,7 @@ const sortedItems = [...items].sort((a, b) => {
   );
 }
 
-// ---------- Small reusable pieces ----------
+// Small reusable pieces
 
 function Field({
   label,
