@@ -1,121 +1,181 @@
 'use client';
 
-import { Moon, Sun } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Check, Monitor, Moon, Sun } from "lucide-react";
 import { tk, Theme } from "./share";
 
 interface ThemeToggleProps {
   theme: Theme;
   setTheme: (t: Theme) => void;
+  /** Tombol lebih besar (44px) untuk layar sentuh */
   compact?: boolean;
 }
 
+type Preference = 'light' | 'dark' | 'system';
+
+// Sengaja beda key dari "theme" supaya tidak bentrok dengan penyimpanan di parent
+const STORAGE_KEY = 'theme-preference';
+const MENU_WIDTH = 160;
+const MENU_HEIGHT = 116;
+
+const OPTIONS: { id: Preference; label: string; Icon: typeof Sun }[] = [
+  { id: 'light', label: 'Terang', Icon: Sun },
+  { id: 'dark', label: 'Gelap', Icon: Moon },
+  { id: 'system', label: 'Sistem', Icon: Monitor },
+];
+
+function readPreference(): Preference | null {
+  try {
+    const v = localStorage.getItem(STORAGE_KEY);
+    return v === 'light' || v === 'dark' || v === 'system' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+const systemTheme = (): Theme =>
+  window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+
 function ThemeToggle({ theme, setTheme, compact = false }: ThemeToggleProps) {
   const t = tk[theme];
-  const isDark = theme === 'dark';
+  const [menu, setMenu] = useState<{ top: number; left: number; selected: Preference } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const open = menu !== null;
 
-  const toggleTheme = () => setTheme(isDark ? 'light' : 'dark');
+  // Mode "Sistem": ikuti pengaturan OS
+  useEffect(() => {
+    const mql = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      if (readPreference() === 'system' && systemTheme() !== theme) setTheme(systemTheme());
+    };
+    apply();
+    mql.addEventListener('change', apply);
+    return () => mql.removeEventListener('change', apply);
+  }, [theme, setTheme]);
 
-  // COMPACT VARIANT (Juga diperbesar ke standar sentuhan jari 44px)
-  if (compact) {
-    return (
-      <button
-        onClick={toggleTheme}
-        aria-label={`Beralih ke mode ${isDark ? 'terang' : 'gelap'}`}
-        title={`Mode ${isDark ? 'Gelap' : 'Terang'}`}
-        style={{
-          width: 44, 
-          height: 44, 
-          borderRadius: 14,
-          background: t.toggleBg || (isDark ? '#1e293b' : '#f1f5f9'),
-          border: `1px solid ${t.toggleBorder || 'transparent'}`,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          cursor: 'pointer',
-          color: isDark ? '#fbbf24' : '#64748b',
-          flexShrink: 0,
-          transition: 'all 0.2s ease',
-          outline: 'none',
-        }}
-      >
-        {isDark ? <Moon size={22} /> : <Sun size={22} />}
-      </button>
-    );
-  }
+  useEffect(() => {
+    if (!open) return;
+    menuRef.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
+    const close = () => setMenu(null);
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (!menuRef.current?.contains(target) && !triggerRef.current?.contains(target)) close();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', close, true);
+    };
+  }, [open]);
 
-  // FULL VARIANT (Disesuaikan dengan referensi gambar)
+  const closeAndRefocus = () => {
+    setMenu(null);
+    triggerRef.current?.focus();
+  };
+
+  const toggleMenu = () => {
+    if (open) return setMenu(null);
+    const r = triggerRef.current!.getBoundingClientRect();
+    // rata kanan & ke bawah; dibalik kalau ruangnya tidak cukup
+    const below = r.bottom + 4 + MENU_HEIGHT <= window.innerHeight;
+    setMenu({
+      top: below ? r.bottom + 4 : r.top - 4 - MENU_HEIGHT,
+      left: r.right - MENU_WIDTH >= 8 ? r.right - MENU_WIDTH : r.left,
+      selected: readPreference() ?? theme,
+    });
+  };
+
+  const select = (pref: Preference) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, pref);
+    } catch {
+      /* abaikan jika storage diblokir */
+    }
+    setTheme(pref === 'system' ? systemTheme() : pref);
+    closeAndRefocus();
+  };
+
+  const onMenuKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape' || e.key === 'Tab') {
+      e.preventDefault();
+      return closeAndRefocus();
+    }
+    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const items = Array.from(menuRef.current!.querySelectorAll('button'));
+    const i = items.indexOf(document.activeElement as HTMLButtonElement);
+    items[(i + step + items.length) % items.length].focus();
+  };
+
+  const size = compact ? 44 : 32;
+  const TriggerIcon = theme === 'dark' ? Moon : Sun;
+
   return (
-    <button
-      onClick={toggleTheme}
-      aria-label={`Beralih ke mode ${isDark ? 'terang' : 'gelap'}`}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 16, // Jarak antara switch dan teks diperbesar
-        padding: '6px 12px 6px 12px', // Padding luar jauh lebih lega
-        background: t.toggleBg || (isDark ? '#1e293b' : '#f4f6f8'), // Sedikit abu-abu terang sesuai gambar
-        border: `1px solid ${t.toggleBorder || (isDark ? '#334155' : '#e2e8f0')}`,
-        borderRadius: 999, // Membulat sempurna (pill shape)
-        cursor: 'pointer',
-        flexShrink: 0,
-        transition: 'all 0.3s ease',
-        outline: 'none',
-      }}
-    >
-      {/* Pill Container (Track Switch) */}
-      <span
+    <>
+      <style>{`
+        .theme-trigger { background: transparent; }
+        .theme-trigger:hover, .theme-trigger[aria-expanded="true"], .theme-item:hover, .theme-item:focus-visible { background: ${t.rowHover}; }
+        .theme-trigger:focus-visible { outline: 2px solid ${t.blue.text}; outline-offset: 1px; }
+        .theme-item { background: transparent; outline: none; }
+      `}</style>
+
+      <button
+        ref={triggerRef}
+        type="button"
+        className="theme-trigger"
+        onClick={toggleMenu}
+        aria-label="Ganti tema"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title="Ganti tema"
         style={{
-          position: 'relative',
-          display: 'inline-flex',
-          width: 80, // Lebar track diperbesar
-          height: 16, // Tinggi track diperbesar
-          borderRadius: 32,
-          background: isDark ? '#0f172a' : '#cbd5e1', // Warna track saat light agak gelap/abu seperti gambar
-          flexShrink: 0,
-          transition: 'background 0.9s ease',
-          alignItems: 'center',
+          width: size, height: size, borderRadius: 8, border: 0, color: t.text, cursor: 'pointer',
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
         }}
       >
-        {/* Animated Thumb (Lingkaran dalam) */}
-        <span
+        <TriggerIcon size={compact ? 20 : 16} />
+      </button>
+
+      {menu && createPortal(
+        <div
+          ref={menuRef}
+          role="menu"
+          aria-label="Pilih tema"
+          onKeyDown={onMenuKeyDown}
           style={{
-            position: 'absolute',
-            left: 4, // Jarak dari tepi kiri
-            width: 24, // Lingkaran diperbesar
-            height: 24, // Lingkaran diperbesar
-            borderRadius: '50%',
-            background: isDark ? '#fefefe' : '#ffffff',
-            // Pergeseran disesuaikan dengan ukuran track baru (56 - 4 - 24 = 28)
-            // Jadi bergeser ke kanan sejauh 24px
-            transform: isDark ? 'translateX(48px)' : 'translateX(0)',
-            transition: 'transform 0.4s cubic-bezier(0.4, 0.0, 0.2, 1), background 0.3s ease',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: isDark ? 'none' : '0 2px 4px rgba(0,0,0,0.15)', // Shadow agar mirip timbul di gambar
+            position: 'fixed', top: menu.top, left: menu.left, width: MENU_WIDTH, zIndex: 1000,
+            padding: 4, borderRadius: 12, boxSizing: 'border-box',
+            background: t.cardbg, border: `1px solid ${t.border}`, boxShadow: t.shadowCard,
           }}
         >
-          {isDark ? (
-            <Moon size={14} color="#0f172a" strokeWidth={2.5} />
-          ) : (
-            <Sun size={14} color="#f59e0b" strokeWidth={2.5} /> // Icon matahari berwarna oranye seperti di gambar
-          )}
-        </span>
-      </span>
-      
-      {/* Label Text */}
-      <span
-        style={{
-          fontSize: 15, // Teks diperbesar agar seimbang dengan switch
-          fontWeight: 600,
-          color: t.textSub || (isDark ? '#94a3b8' : '#334155'), // Warna teks biru tua/gelap
-          fontFamily: 'IBM Plex Mono, monospace, sans-serif',
-          letterSpacing: '0.5px', // Spasi antar huruf sedikit diregangkan
-        }}
-      >
-        {isDark ? 'Dark' : 'Light'}
-      </span>
-    </button>
+          {OPTIONS.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={menu.selected === id}
+              className="theme-item"
+              onClick={() => select(id)}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 8, width: '100%', height: 36, padding: '0 8px',
+                border: 0, borderRadius: 8, color: t.text, fontSize: 13, textAlign: 'left', cursor: 'pointer',
+              }}
+            >
+              <Icon size={16} color={t.textMuted} />
+              <span style={{ flex: 1 }}>{label}</span>
+              {menu.selected === id && <Check size={14} color={t.blue.text} />}
+            </button>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }
 
