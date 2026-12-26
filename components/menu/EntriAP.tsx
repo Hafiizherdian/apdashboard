@@ -148,22 +148,22 @@ const formatAngka = (n: number | null | undefined) => {
 
 const GAP = 8;
 
-const DETAIL_SECTIONS: { id: string; label: string;}[] = [
-  { id: "sec-info", label: "Informasi Utama", },
-  { id: "sec-latar", label: "Latar Belakang",},
-  { id: "sec-objektif", label: "Objektif", },
-  { id: "sec-target-program", label: "Target Program", },
-  { id: "sec-target-event", label: "Target Event", },
-  { id: "sec-distribusi", label: "Data Distribusi", },
-  { id: "sec-mekanisme", label: "Mekanisme", },
-  { id: "sec-anggaran", label: "Anggaran", },
-  { id: "sec-thl", label: "THL", },
-  { id: "sec-barang", label: "Barang Promo", },
-  { id: "sec-brand", label: "Brand", },
-  { id: "sec-Totalbiaya", label: "Total Biaya", },
-  { id: "sec-transfer", label: "Transfer", },
-  { id: "sec-analisa", label: "Analisa", },
-];
+// const DETAIL_SECTIONS: { id: string; label: string;}[] = [
+//   { id: "sec-info", label: "Informasi Utama", },
+//   { id: "sec-latar", label: "Latar Belakang",},
+//   { id: "sec-objektif", label: "Objektif", },
+//   { id: "sec-target-program", label: "Target Program", },
+//   { id: "sec-target-event", label: "Target Event", },
+//   { id: "sec-distribusi", label: "Data Distribusi", },
+//   { id: "sec-mekanisme", label: "Mekanisme", },
+//   { id: "sec-anggaran", label: "Anggaran", },
+//   { id: "sec-thl", label: "THL", },
+//   { id: "sec-barang", label: "Barang Promo", },
+//   { id: "sec-brand", label: "Brand", },
+//   { id: "sec-Totalbiaya", label: "Total Biaya", },
+//   { id: "sec-transfer", label: "Transfer", },
+//   { id: "sec-analisa", label: "Analisa", },
+// ];
 
 // ---------- API helpers ----------
 
@@ -890,7 +890,7 @@ const sortedItems = [...items].sort((a, b) => {
               className="shrink-0 flex gap-1.5 overflow-x-auto px-4 py-2"
               style={{ backgroundColor: t.headerbg, borderBottom: `1px solid ${t.border}`, WebkitOverflowScrolling: "touch" }}
             >
-              {DETAIL_SECTIONS.map((s) => (
+              {/* {DETAIL_SECTIONS.map((s) => (
                 <button
                   key={s.id}
                   onClick={() => scrollToSection(s.id)}
@@ -899,7 +899,7 @@ const sortedItems = [...items].sort((a, b) => {
                 >
                   {s.label}
                 </button>
-              ))}
+              ))} */}
             </div>
           )}
 
