@@ -48,6 +48,11 @@ interface TableProps<T> {
   bordered?: boolean;
 }
 
+// Warna header sama di light & dark, jadi teksnya dibuat tetap gelap
+const HEAD_BG = '#D9EAD3';
+const HEAD_TEXT = '#18181b';
+const HEAD_ACCENT = '#3730a3';
+
 const SKELETON_ROWS = 5;
 const JUSTIFY: Record<Align, string> = { left: 'flex-start', center: 'center', right: 'flex-end' };
 
@@ -98,7 +103,7 @@ export function Table<T>({
 
   const css = `
     .${root} .${cell} { padding: 10px 14px; border-bottom: 1px solid ${t.border}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .${root} th.${cell} { position: sticky; top: 0; z-index: 2; padding: 0; background: ${layer(t.tableHead)}, ${t.cardbg}; }
+    .${root} th.${cell} { position: sticky; top: 0; z-index: 2; padding: 0; background: ${HEAD_BG}; }
     .${root} td.${cell}.is-sticky { position: sticky; z-index: 1; background: ${t.cardbg}; }
     .${root} th.${cell}.is-sticky { z-index: 3; }
     .${root} .${cell}.is-edge { box-shadow: 1px 0 0 ${t.border}; }
@@ -108,8 +113,8 @@ export function Table<T>({
     .${root} tr.is-clickable:focus-visible { outline: 2px solid ${t.blue.text}; outline-offset: -2px; }
     .${root} tfoot td.${cell} { position: sticky; bottom: 0; z-index: 2; background: ${layer(t.tableHead)}, ${t.cardbg}; border-top: 2px solid ${t.borderInput}; border-bottom: 0; }
     .${root} tfoot td.${cell}.is-sticky { z-index: 3; background: ${layer(t.tableHead)}, ${t.cardbg}; }
-    .${root} .tbl-sort:hover { background: ${t.rowHover}; }
-    .${root} .tbl-sort:focus-visible { outline: 2px solid ${t.blue.text}; outline-offset: -2px; }
+    .${root} .tbl-sort:hover { background: rgba(0,0,0,0.06); }
+    .${root} .tbl-sort:focus-visible { outline: 2px solid ${HEAD_ACCENT}; outline-offset: -2px; }
     .${root} .tbl-skeleton { display: block; height: 10px; border-radius: 4px; background: ${t.border}; animation: pulse-${uid} 1.2s ease-in-out infinite; }
     @keyframes pulse-${uid} { 50% { opacity: 0.35; } }
     @media (prefers-reduced-motion: reduce) { .${root} .tbl-skeleton { animation: none; } }
@@ -175,7 +180,7 @@ export function Table<T>({
                       ...sizeStyle(col),
                       fontSize: 10, fontWeight: 700, fontFamily: FONT_MONO,
                       textTransform: 'uppercase', letterSpacing: '0.07em',
-                      color: t.text, userSelect: 'none',
+                      color: HEAD_TEXT, userSelect: 'none',
                     }}
                   >
                     {canSort ? (
@@ -189,8 +194,8 @@ export function Table<T>({
                         <Icon
                           size={11}
                           aria-hidden
-                          color={isSorted ? t.blue.text : undefined}
-                          style={{ opacity: isSorted ? 1 : 0.3, flexShrink: 0 }}
+                          color={isSorted ? HEAD_ACCENT : undefined}
+                          style={{ opacity: isSorted ? 1 : 0.45, flexShrink: 0 }}
                         />
                       </button>
                     ) : (
