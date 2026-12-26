@@ -154,8 +154,23 @@ function DataAP({ theme }: { theme: Theme }) {
   };
 
   const columns: TableColumn<TableRow>[] = [
-    { key: "area", label: "Lokasi program", isSticky: true, stickyLeft: 0, width: "220px", stickyWidth: "220px", sortable: true },
-    { key: "no", label: "No AP", isSticky: true, stickyLeft: 220, width: "170px", stickyWidth: "250px", sortable: true },
+    {
+      key: "action", label: "Action", align: "center", sortable: false,
+      isSticky: true, stickyLeft: 0, width: "64px", stickyWidth: "64px",
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => openDetail(row)}
+          title="Lihat detail"
+          aria-label={`Lihat detail ${row.no}`}
+          style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, background: t.emerald.text, color: t.cardbg, border: 'none', borderRadius: 6, cursor: 'pointer' }}
+        >
+          <FileText size={16} />
+        </button>
+      ),
+    },
+    { key: "area", label: "Lokasi program", isSticky: true, stickyLeft: 64, width: "220px", stickyWidth: "220px", sortable: true },
+    { key: "no", label: "No AP", isSticky: true, stickyLeft: 284, width: "170px", stickyWidth: "250px", sortable: true },
     { key: "tipe", label: "Tipe", sortable: true },
     { key: "brand", label: "Brand", sortable: true },
     { key: "program", label: "Nama Program", sortable: true },
@@ -204,17 +219,6 @@ function DataAP({ theme }: { theme: Theme }) {
     },
     { key: "status", label: "Status", align: "center", sortable: true },
     { key: "entri", label: "Entri", align: "center", sortable: true },
-    {
-      key: "action", label: "Action", align: "center",
-      render: (row) => (
-        <button
-          onClick={() => openDetail(row)}
-          style={{ background: t.emerald.text, color: t.cardbg, border: 'none', borderRadius: 4, padding: '4px 8px', cursor: 'pointer' }}
-        >
-          <FileText size={16} style={{ marginRight: 2 }} />
-        </button>
-      ),
-    },
   ];
 
   const handleFilterChange = (next: ActionPlanFilterState) => {
@@ -358,7 +362,7 @@ function DataAP({ theme }: { theme: Theme }) {
 </div>
             ) : (
               /* ===== TAMPILAN TABEL UNTUK DESKTOP ===== */
-              <Table theme={theme} data={sortedData} columns={columns} rowKey={(row) => row.no} sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />
+              <Table theme={theme} maxHeight="calc(120vh - 160px)" data={sortedData} columns={columns} rowKey={(row) => row.no} sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />
             )}
           {/* </CardBox> */}
         </>
