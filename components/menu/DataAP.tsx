@@ -3,6 +3,7 @@
 import { tk, Theme, CardBox, FONT_MONO } from "@/components/layout/share";
 import { FileText, ArrowLeft, Calendar, Landmark } from 'lucide-react';
 import { Table, TableColumn } from "@/components/ui/Table";
+import { FolderTabs } from "@/components/ui/FolderTabs";
 import {
   ActionPlanFilterBar,
   DEFAULT_AP_FILTER_STATE,
@@ -377,7 +378,7 @@ function DataAP({ theme }: { theme: Theme }) {
           {/* Header */}
           <div
             className="shrink-0 flex items-center justify-between gap-3 flex-wrap"
-            style={{ padding: '12px 16px', borderBottom: `1px solid ${t.borderCard}` }}
+            style={{ padding: '12px 16px', borderBottom: detailData ? undefined : `1px solid ${t.borderCard}` }}
           >
             <div className="flex items-center gap-3 min-w-0">
               <button
@@ -392,43 +393,23 @@ function DataAP({ theme }: { theme: Theme }) {
                 {detailLoading || !detailData ? "Memuat detail..." : (detailData.nama_program || "Detail Action Plan")}
               </span>
             </div>
-
-            {/* Tombol Tab Program / Evaluasi */}
-            {!detailLoading && detailData && (
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setDetailTab('program')}
-                  className="cursor-pointer"
-                  style={{
-                    padding: '6px 14px',
-                    borderRadius: 8,
-                    fontSize: 12,
-                    fontWeight: 600,
-                    border: `1px solid ${detailTab === 'program' ? t.emerald.text : t.border}`,
-                    background: detailTab === 'program' ? t.emerald.bg : 'transparent',
-                    color: detailTab === 'program' ? t.emerald.text : t.textSub,
-                  }}
-                >
-                  Detail Program
-                </button>
-                <button
-                  onClick={() => setDetailTab('evaluasi')}
-                  className="cursor-pointer"
-                  style={{
-                    padding: '6px 14px',
-                    borderRadius: 8,
-                    fontSize: 12,
-                    fontWeight: 600,
-                    border: `1px solid ${detailTab === 'evaluasi' ? t.emerald.text : t.border}`,
-                    background: detailTab === 'evaluasi' ? t.emerald.bg : 'transparent',
-                    color: detailTab === 'evaluasi' ? t.emerald.text : t.textSub,
-                  }}
-                >
-                  Evaluasi
-                </button>
-              </div>
-            )}
           </div>
+
+          {/* Tab Program / Evaluasi */}
+          {!detailLoading && detailData && (
+            <div className="shrink-0">
+              <FolderTabs
+                theme={theme}
+                ariaLabel="Bagian detail action plan"
+                value={detailTab}
+                onChange={setDetailTab}
+                tabs={[
+                  { id: 'program', label: 'Detail Program' },
+                  { id: 'evaluasi', label: 'Evaluasi' },
+                ]}
+              />
+            </div>
+          )}
 
           {/* Body */}
           <div className="flex-1 overflow-y-auto">
