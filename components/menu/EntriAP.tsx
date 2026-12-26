@@ -445,6 +445,32 @@ const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const columns: TableColumn<ActionPlanListItem>[] = [
+  {
+    key: "action", label: "Action", align: "center", sortable: false,
+    isSticky: true, stickyLeft: 0, width: "112px", stickyWidth: "112px",
+    render: (row) => (
+      <div className="flex items-center justify-center gap-2">
+        <button
+          type="button"
+          title="Lihat detail"
+          aria-label="Lihat detail"
+          onClick={(e) => { e.stopPropagation(); openDetail(row.id); }}
+          style={{ background: t.emerald.text, color: t.cardbg, border: 'none', borderRadius: 4, padding: '8px 8px', cursor: 'pointer' }}
+        >
+          <FileText size={20} />
+        </button>
+        <button
+          type="button"
+          title="Hapus"
+          aria-label="Hapus"
+          onClick={(e) => { e.stopPropagation(); setDeleteId(row.id); }}
+          style={{ background: t.red.text, color: t.cardbg, border: 'none', borderRadius: 4, padding: '8px 8px', cursor: 'pointer' }}
+        >
+          <Trash2 size={20} />
+        </button>
+      </div>
+    ),
+  },
   { key: "no_action_plan", label: "No. Action Plan", sortable: true },
   { key: "perwakilan_agen", label: "Perwakilan", sortable: true },
   {
@@ -468,25 +494,6 @@ const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
   {
     key: "total_biaya", label: "Total Biaya", align: "right", sortable: true,
     render: (row) => <span>{formatRupiah(row.total_biaya)}</span>,
-  },
-  {
-    key: "action", label: "", align: "center", sortable: false,
-    render: (row) => (
-      <div className="flex items-center justify-end gap-2">
-        <button
-          onClick={(e) => { e.stopPropagation(); openDetail(row.id); }}
-          style={{ background: t.emerald.text, color: t.cardbg, border: 'none', borderRadius: 4, padding: '8px 8px', cursor: 'pointer' }}
-        >
-          <FileText size={20} />
-        </button>
-        <button
-          onClick={(e) => { e.stopPropagation(); setDeleteId(row.id); }}
-          style={{ background: t.red.text, color: t.cardbg, border: 'none', borderRadius: 4, padding: '8px 8px', cursor: 'pointer' }}
-        >
-          <Trash2 size={20} />
-        </button>
-      </div>
-    ),
   },
 ];
 
@@ -776,6 +783,7 @@ const sortedItems = [...items].sort((a, b) => {
           ) : (
             <Table
   theme={theme}
+  maxHeight="120vh"
   data={sortedItems}
   columns={columns}
   rowKey={(row) => String(row.id)}
