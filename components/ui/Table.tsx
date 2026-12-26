@@ -1,22 +1,25 @@
 'use client';
 
 import React from 'react';
-import { ArrowUpDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { tk, Theme, FONT_MONO } from '@/components/layout/share';
+
+type Align = 'left' | 'center' | 'right';
 
 export interface TableColumn<T> {
   key: string;
   label: string;
-  align?: 'left' | 'center' | 'right';
+  align?: Align;
   /** Kolom ini akan "menempel" saat tabel di-scroll horizontal (mis. kolom Produk) */
   isSticky?: boolean;
+  /** Opsional. Kalau kosong, dihitung otomatis dari lebar kolom sticky sebelumnya */
   stickyLeft?: number | string;
   /** Lebar kolom sticky, kalau beda dari `width` biasa */
   stickyWidth?: number | string;
   /** @deprecated pakai align: 'right' */
   numeric?: boolean;
   sortable?: boolean;
-  width?: string;
+  width?: number | string;
   render?: (row: T, index: number) => React.ReactNode;
   /** Kalau diisi, kolom ini akan dapat baris TOTAL di footer tabel */
   footer?: (rows: T[]) => React.ReactNode;
@@ -45,112 +48,154 @@ interface TableProps<T> {
   bordered?: boolean;
 }
 
+const SKELETON_ROWS = 5;
+const JUSTIFY: Record<Align, string> = { left: 'flex-start', center: 'center', right: 'flex-end' };
+
+const toCss = (v: number | string) => (typeof v === 'number' ? `${v}px` : v);
+
 export function Table<T>({
   columns, data, theme, rowKey, sortBy, sortOrder, onSort, onRowClick,
   title, badge, emptyMessage = 'Tidak ada data yang cocok.', minWidth, maxHeight,
   loading = false, loadingMessage = 'Memuat data…', showFooter = true, bordered = false,
 }: TableProps<T>) {
   const t = tk[theme];
-  // id unik per instance, dipakai untuk scope CSS hover (technique yang sama dengan StockLevelPabrikTab)
-  const uid = React.useId().replace(/[:]/g, '');
-  const hoverClass = `tbl-hover-${uid}`;
+  // id unik per instance untuk scope CSS
+  const uid = React.useId().replace(/[^a-zA-Z0-9]/g, '');
+  const root = `tbl-${uid}`;
+  const cell = `tblc-${uid}`;
 
-  const getAlign = (col: TableColumn<T>): 'left' | 'center' | 'right' =>
-    col.align ?? (col.numeric ? 'right' : 'left');
+  const getAlign = (col: TableColumn<T>): Align => col.align ?? (col.numeric ? 'right' : 'left');
 
-  const SortIcon = ({ colKey }: { colKey: string }) => {
-    if (!onSort) return null;
-    if (sortBy !== colKey) return <ArrowUpDown size={10} style={{ opacity: 0.3 }} />;
-    return <ArrowUpDown size={11} color={sortOrder === 'asc' ? t.blue.text : t.green.text} />;
+  // Posisi & lebar kolom sticky. Offset kiri diakumulasi otomatis.
+  const sticky = new Map<string, { left: string; width?: string }>();
+  const offsets: string[] = [];
+  let lastStickyKey: string | null = null;
+  for (const col of columns) {
+    if (!col.isSticky) continue;
+    const rawWidth = col.stickyWidth ?? col.width;
+    const width = rawWidth === undefined ? undefined : toCss(rawWidth);
+    const auto = offsets.length ? `calc(${offsets.join(' + ')})` : '0px';
+    sticky.set(col.key, { left: col.stickyLeft !== undefined ? toCss(col.stickyLeft) : auto, width });
+    if (width) offsets.push(width);
+    lastStickyKey = col.key;
+  }
+
+  const sizeStyle = (col: TableColumn<T>): React.CSSProperties => {
+    const s = sticky.get(col.key);
+    if (s) return { left: s.left, width: s.width, minWidth: s.width, maxWidth: s.width };
+    return { width: col.width };
   };
 
-  const stickyCols = columns.filter(c => c.isSticky);
-  const lastStickyKey = stickyCols.length ? stickyCols[stickyCols.length - 1].key : null;
+  const cellClass = (col: TableColumn<T>) =>
+    [cell, sticky.has(col.key) && 'is-sticky', col.key === lastStickyKey && 'is-edge']
+      .filter(Boolean)
+      .join(' ');
 
-  const footerCols = columns.filter(c => c.footer);
-  const hasFooter = showFooter && footerCols.length > 0;
+  const hasFooter = showFooter && columns.some(c => c.footer) && !loading && data.length > 0;
 
-  const outerStyle: React.CSSProperties = bordered
-    ? { background: t.cardbg, border: `1px solid ${t.borderCard}`, borderRadius: 13, boxShadow: t.shadowCard, overflow: 'hidden' }
-    : { overflow: 'hidden' };
+  // Background sticky selalu dilapis di atas cardbg supaya isi di belakangnya tidak tembus.
+  const layer = (color: string) => `linear-gradient(${color}, ${color})`;
+
+  const css = `
+    .${root} .${cell} { padding: 10px 14px; border-bottom: 1px solid ${t.border}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .${root} th.${cell} { position: sticky; top: 0; z-index: 2; padding: 0; background: ${layer(t.tableHead)}, ${t.cardbg}; }
+    .${root} td.${cell}.is-sticky { position: sticky; z-index: 1; background: ${t.cardbg}; }
+    .${root} th.${cell}.is-sticky { z-index: 3; }
+    .${root} .${cell}.is-edge { box-shadow: 1px 0 0 ${t.border}; }
+    .${root} tr.is-alt td.${cell} { background-image: ${layer(t.tableAlt)}; }
+    .${root} tr.is-row:hover td.${cell} { background-image: ${layer(t.rowHover)}; }
+    .${root} tr.is-clickable { cursor: pointer; }
+    .${root} tr.is-clickable:focus-visible { outline: 2px solid ${t.blue.text}; outline-offset: -2px; }
+    .${root} tfoot td.${cell} { position: sticky; bottom: 0; z-index: 2; background: ${layer(t.tableHead)}, ${t.cardbg}; border-top: 2px solid ${t.borderInput}; border-bottom: 0; }
+    .${root} tfoot td.${cell}.is-sticky { z-index: 3; background: ${layer(t.tableHead)}, ${t.cardbg}; }
+    .${root} .tbl-sort:hover { background: ${t.rowHover}; }
+    .${root} .tbl-sort:focus-visible { outline: 2px solid ${t.blue.text}; outline-offset: -2px; }
+    .${root} .tbl-skeleton { display: block; height: 10px; border-radius: 4px; background: ${t.border}; animation: pulse-${uid} 1.2s ease-in-out infinite; }
+    @keyframes pulse-${uid} { 50% { opacity: 0.35; } }
+    @media (prefers-reduced-motion: reduce) { .${root} .tbl-skeleton { animation: none; } }
+  `;
+
+  const headerStyle = (align: Align): React.CSSProperties => ({
+    display: 'flex', alignItems: 'center', gap: 4, justifyContent: JUSTIFY[align],
+    width: '100%', minHeight: 36, padding: '0 14px',
+    font: 'inherit', color: 'inherit', textTransform: 'inherit', letterSpacing: 'inherit',
+  });
+
+  const stateStyle: React.CSSProperties = {
+    padding: '48px 10px', textAlign: 'center', fontSize: 12, color: t.textMuted, fontFamily: FONT_MONO,
+  };
 
   return (
-    <div style={outerStyle}>
-      {/*
-        Kenapa CSS manual, bukan onMouseEnter/onMouseLeave seperti versi lama:
-        kolom sticky punya background sendiri (supaya data yang discroll di
-        baliknya tidak "tembus pandang"), jadi hover di <tr> saja tidak akan
-        kelihatan di kolom sticky. Overlay ini yang bikin hover tetap
-        konsisten di seluruh baris, termasuk kolom yang menempel.
-      */}
-      <style>{`
-        .${hoverClass} tr.tbl-row:hover td:not(.tbl-sticky) {
-          background-color: ${t.rowHover} !important;
-        }
-        .${hoverClass} tr.tbl-row:hover td.tbl-sticky {
-          background-image: linear-gradient(${t.rowHover}, ${t.rowHover});
-        }
-      `}</style>
+    <div
+      className={root}
+      style={bordered
+        ? { background: t.cardbg, border: `1px solid ${t.borderCard}`, borderRadius: 13, boxShadow: t.shadowCard, overflow: 'hidden' }
+        : { overflow: 'hidden' }}
+    >
+      <style>{css}</style>
 
       {(title || badge) && (
         <div style={{
           padding: bordered ? '10px 16px' : '0 0 10px',
           borderBottom: bordered ? `1px solid ${t.border}` : 'none',
-          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8,
           background: bordered ? t.tableHead : 'transparent',
         }}>
-          {title && (
-            <span style={{ fontSize: 10, fontWeight: 700, color: t.textMuted, fontFamily: FONT_MONO, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-              {title}
+          <span style={{ fontSize: 10, fontWeight: 700, color: t.textMuted, fontFamily: FONT_MONO, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+            {title}
+          </span>
+          {typeof badge === 'string' ? (
+            <span style={{ fontSize: 10, fontFamily: FONT_MONO, color: t.textSub, padding: '2px 9px', borderRadius: 12, border: `1px solid ${t.border}` }}>
+              {badge}
             </span>
-          )}
-          {badge && (
-            typeof badge === 'string' ? (
-              <span style={{
-                fontSize: 10, fontFamily: FONT_MONO, color: t.textSub,
-                padding: '2px 9px', borderRadius: 12, border: `1px solid ${t.border}`,
-              }}>
-                {badge}
-              </span>
-            ) : badge
-          )}
+          ) : badge}
         </div>
       )}
 
-      <div className={hoverClass} style={{ overflow: maxHeight ? 'auto' : undefined, overflowX: 'auto', maxHeight }}>
-        <table style={{ width: '100%', minWidth, borderCollapse: 'separate', borderSpacing: 0, textAlign: 'left', fontSize: 12 }}>
+      <div style={{ overflow: 'auto', maxHeight }}>
+        <table
+          aria-label={title}
+          aria-busy={loading}
+          style={{ width: '100%', minWidth, borderCollapse: 'separate', borderSpacing: 0, textAlign: 'left', fontSize: 12 }}
+        >
           <thead>
             <tr>
               {columns.map(col => {
                 const align = getAlign(col);
                 const canSort = !!onSort && col.sortable !== false;
-                const isSticky = !!col.isSticky;
+                const isSorted = canSort && sortBy === col.key;
+                const Icon = !isSorted ? ArrowUpDown : sortOrder === 'asc' ? ArrowUp : ArrowDown;
                 return (
                   <th
                     key={col.key}
-                    onClick={() => canSort && onSort!(col.key)}
+                    scope="col"
+                    className={cellClass(col)}
+                    aria-sort={isSorted ? (sortOrder === 'asc' ? 'ascending' : 'descending') : undefined}
                     style={{
-                      position: 'sticky', top: 0,
-                      padding: '10px 14px', fontSize: 9,
-                      fontFamily: FONT_MONO,
+                      ...sizeStyle(col),
+                      fontSize: 10, fontWeight: 700, fontFamily: FONT_MONO,
                       textTransform: 'uppercase', letterSpacing: '0.07em',
-                      color: t.text,
-                      fontWeight: 700, whiteSpace: 'nowrap',
-                      cursor: canSort ? 'pointer' : 'default',
-                      textAlign: align, userSelect: 'none',
-                      width: col.width, minWidth: isSticky ? (col.stickyWidth ?? col.width) : undefined,
-                      maxWidth: isSticky ? (col.stickyWidth ?? col.width) : undefined,
-                      left: isSticky ? (col.stickyLeft ?? 0) : undefined,
-                      zIndex: isSticky ? 3 : 2,
-                      background: t.tableHead,
-                      borderBottom: `1px solid ${t.border}`,
-                      boxShadow: col.key === lastStickyKey ? `1px 0 0 ${t.border}` : undefined,
+                      color: t.text, userSelect: 'none',
                     }}
                   >
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, justifyContent: align === 'right' ? 'flex-end' : align === 'center' ? 'center' : 'flex-start', width: '100%' }}>
-                      {col.label}
-                      {canSort && <SortIcon colKey={col.key} />}
-                    </div>
+                    {canSort ? (
+                      <button
+                        type="button"
+                        className="tbl-sort"
+                        onClick={() => onSort?.(col.key)}
+                        style={{ ...headerStyle(align), border: 0, cursor: 'pointer' }}
+                      >
+                        {col.label}
+                        <Icon
+                          size={11}
+                          aria-hidden
+                          color={isSorted ? t.blue.text : undefined}
+                          style={{ opacity: isSorted ? 1 : 0.3, flexShrink: 0 }}
+                        />
+                      </button>
+                    ) : (
+                      <div style={headerStyle(align)}>{col.label}</div>
+                    )}
                   </th>
                 );
               })}
@@ -159,108 +204,76 @@ export function Table<T>({
 
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan={columns.length} style={{ padding: '48px 10px', textAlign: 'center', fontSize: 12, color: t.textMuted, fontFamily: FONT_MONO }}>
-                  {loadingMessage}
-                </td>
-              </tr>
+              Array.from({ length: SKELETON_ROWS }, (_, i) => (
+                <tr key={i}>
+                  {columns.map((col, c) => (
+                    <td key={col.key} className={cellClass(col)} style={sizeStyle(col)}>
+                      <span className="tbl-skeleton" role={i === 0 && c === 0 ? 'status' : undefined} aria-label={i === 0 && c === 0 ? loadingMessage : undefined} />
+                    </td>
+                  ))}
+                </tr>
+              ))
             ) : data.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} style={{ padding: '48px 10px', textAlign: 'center', fontSize: 12, color: t.textMuted, fontFamily: FONT_MONO }}>
-                  {emptyMessage}
-                </td>
+                <td colSpan={columns.length} style={stateStyle}>{emptyMessage}</td>
               </tr>
-            ) : data.map((row, idx) => {
-              const isAlt = idx % 2 === 1;
-              const rowBg = isAlt ? t.tableAlt : 'transparent';
-              // Kolom sticky butuh background solid (bukan transparent) biar data yang
-              // discroll di belakangnya tidak tembus pandang — samakan dengan warna baris.
-              const stickyBg = isAlt ? t.card1bg : t.cardbg;
-
-              return (
-                <tr
-                  key={rowKey(row, idx)}
-                  className="tbl-row"
-                  onClick={onRowClick ? () => onRowClick(row, idx) : undefined}
-                  style={{ background: rowBg, borderBottom: `1px solid ${t.border}`, cursor: onRowClick ? 'pointer' : 'default' }}
-                >
-                  {columns.map(col => {
-                    const align = getAlign(col);
-                    const isSticky = !!col.isSticky;
-                    const stickyStyle: React.CSSProperties = isSticky ? {
-                      position: 'sticky',
-                      left: col.stickyLeft ?? 0,
-                      zIndex: 1,
-                      minWidth: col.stickyWidth ?? col.width,
-                      maxWidth: col.stickyWidth ?? col.width,
-                      background: stickyBg,
-                      boxShadow: col.key === lastStickyKey ? `1px 0 0 ${t.border}` : undefined,
-                    } : {};
-
-                    if (col.render) {
-                      return (
-                        <td 
-                          key={col.key} 
-                          className={isSticky ? 'tbl-sticky' : undefined} 
-                          style={{ 
-                            padding: '10px 14px', 
-                            overflow: 'hidden', 
-                            textOverflow: 'ellipsis', 
-                            whiteSpace: 'nowrap', 
-                            ...stickyStyle }}>
-                          {col.render(row, idx)}
-                        </td>
-                      );
-                    }
-                    const value = (row as any)[col.key];
-                    return (
-                      <td
-                        key={col.key}
-                        className={isSticky ? 'tbl-sticky' : undefined}
-                        style={{
-                          padding: '10px 14px', textAlign: align,
-                          color: t.textSub,
-                          fontFamily: align === 'right' ? FONT_MONO : undefined,
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden', 
-                          textOverflow: 'ellipsis',
-                          ...stickyStyle,
-                        }}
-                      >
-                        {value !== undefined && value !== null && value !== '' ? String(value) : <span style={{ color: t.textMuted }}>—</span>}
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-
-          {hasFooter && !loading && data.length > 0 && (
-            <tfoot>
-              <tr>
+            ) : data.map((row, idx) => (
+              <tr
+                key={rowKey(row, idx)}
+                className={['is-row', idx % 2 === 1 && 'is-alt', onRowClick && 'is-clickable'].filter(Boolean).join(' ')}
+                tabIndex={onRowClick ? 0 : undefined}
+                onClick={onRowClick ? () => onRowClick(row, idx) : undefined}
+                onKeyDown={onRowClick ? e => {
+                  // abaikan keydown dari tombol/input di dalam sel
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key !== 'Enter' && e.key !== ' ') return;
+                  e.preventDefault();
+                  onRowClick(row, idx);
+                } : undefined}
+              >
                 {columns.map(col => {
                   const align = getAlign(col);
-                  const isSticky = !!col.isSticky;
+                  const value = (row as unknown as Record<string, unknown>)[col.key];
+                  const isEmpty = value === undefined || value === null || value === '';
                   return (
                     <td
                       key={col.key}
+                      className={cellClass(col)}
+                      title={!col.render && !isEmpty ? String(value) : undefined}
                       style={{
-                        position: 'sticky', bottom: 0,
-                        left: isSticky ? (col.stickyLeft ?? 0) : undefined,
-                        zIndex: isSticky ? 3 : 2,
-                        padding: '10px 14px', fontFamily: FONT_MONO, fontSize: 11, fontWeight: 800,
-                        color: t.text, background: t.tableHead, borderTop: `2px solid ${t.borderInput}`,
-                        whiteSpace: 'nowrap', textAlign: align,
-                        minWidth: isSticky ? (col.stickyWidth ?? col.width) : undefined,
-                        maxWidth: isSticky ? (col.stickyWidth ?? col.width) : undefined,
-                        boxShadow: col.key === lastStickyKey ? `1px 0 0 ${t.border}` : undefined,
+                        ...sizeStyle(col),
+                        textAlign: align,
+                        color: t.textSub,
+                        fontFamily: align === 'right' ? FONT_MONO : undefined,
+                        fontVariantNumeric: align === 'right' ? 'tabular-nums' : undefined,
                       }}
                     >
-                      {col.footer ? col.footer(data) : null}
+                      {col.render
+                        ? col.render(row, idx)
+                        : isEmpty ? <span style={{ color: t.textMuted }}>—</span> : String(value)}
                     </td>
                   );
                 })}
+              </tr>
+            ))}
+          </tbody>
+
+          {hasFooter && (
+            <tfoot>
+              <tr>
+                {columns.map(col => (
+                  <td
+                    key={col.key}
+                    className={cellClass(col)}
+                    style={{
+                      ...sizeStyle(col),
+                      textAlign: getAlign(col), color: t.text,
+                      fontFamily: FONT_MONO, fontSize: 11, fontWeight: 800, fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {col.footer?.(data)}
+                  </td>
+                ))}
               </tr>
             </tfoot>
           )}
