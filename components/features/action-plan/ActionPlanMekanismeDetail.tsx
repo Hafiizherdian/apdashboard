@@ -144,7 +144,7 @@ function NotesList({ notes }: { notes: string[] }) {
   return (
     <div style={{ padding: "8px 8px 4px", fontSize: 12, color: "#555" }}>
       <div style={{ fontWeight: 700, marginBottom: 2 }}>Note :</div>
-      <ol style={{ margin: 0, padding: "0 0 0 18px" }}>
+      <ol style={{ margin: 0, padding: "0 0 0 18px", listStyleType: "decimal" }}>
         {notes.map((n, i) => (
           <li key={i} style={{ marginBottom: 2 }}>
             {n}

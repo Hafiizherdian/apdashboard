@@ -55,7 +55,7 @@ function NumberedListView({ value }: { value?: string }) {
   const lines = (value ?? "").split("\n").filter((l) => l.trim() !== "");
   if (!lines.length) return <div style={{ padding: 6, fontSize: 13, color: "#888" }}>-</div>;
   return (
-    <ol style={{ margin: 0, padding: "4px 0 4px 20px", fontSize: 13 }}>
+    <ol style={{ margin: 0, padding: "4px 0 4px 20px", fontSize: 13, listStyleType: "decimal" }}>
       {lines.map((l, i) => (
         <li key={i} style={{ marginBottom: 2 }}>{l}</li>
       ))}
