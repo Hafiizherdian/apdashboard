@@ -1,6 +1,7 @@
 "use client"
 
 import React from "react";
+import { formatAngka, toNumber } from "@/lib/utils/formatAngka";
 import ActionPlanMekanismeDetail from "@/components/features/action-plan/ActionPlanMekanismeDetail";
 
 const C = {
@@ -289,7 +290,7 @@ export default function ActionPlanDetailView({
             <tbody>
               <tr>
                 <td style={{ ...cellBase, width: 80, background: C.yellow, textAlign: "center", fontWeight: 700 }}>
-                  {lamaProgram ?? "-"}
+                  {formatAngka(lamaProgram)}
                 </td>
                 <td style={{ ...cellBase, fontWeight: 700 }}>Hari</td>
               </tr>
@@ -360,7 +361,7 @@ export default function ActionPlanDetailView({
             <tbody>
               <tr>
                 <td style={{ ...cellBase, width: 80, background: C.yellow, textAlign: "center", fontWeight: 700 }}>
-                  {lamaProgram ?? "-"}
+                  {formatAngka(lamaProgram)}
                 </td>
                 <td style={{ ...cellBase, fontWeight: 700 }}>Hari</td>
                 <td style={{ ...cellBase, fontWeight: 700, textAlign: "center" }}>TOTAL BIAYA</td>
@@ -401,7 +402,7 @@ export default function ActionPlanDetailView({
                   { label: "WBP", value: formatRupiah(row.wbp ?? 0) },
                   { label: "RBP", value: formatRupiah(row.rbp ?? 0) },
                   { label: "CBP", value: formatRupiah(row.cbp ?? 0) },
-                  { label: "Estimasi Sales / week", value: row.estimasiSales ?? "-" },
+                  { label: "Estimasi Sales / week", value: formatAngka(row.estimasiSales) },
                 ]}
               />
             </div>
@@ -415,8 +416,8 @@ export default function ActionPlanDetailView({
                 cardTitle={(row) => row.brand || row.JenisProgram || "-"}
                 fields={(row) => [
                   { label: "Jenis Program", value: row.JenisProgram ?? "-" },
-                  { label: "Target", value: row.target ?? "-" },
-                  { label: "QTY (Bks)", value: row.qty ?? "-" },
+                  { label: "Target", value: formatAngka(row.target) },
+                  { label: "QTY (Bks)", value: formatAngka(row.qty) },
                   { label: "Harga / Bks", value: formatRupiah(row.harga ?? 0) },
                   { label: "Target Penjualan", value: formatRupiah(row.TargetPenjualan ?? 0) },
                 ]}
@@ -444,10 +445,10 @@ export default function ActionPlanDetailView({
                 rows={detail.DataDistribusi ?? []}
                 cardTitle={(row) => row.wilayah || "-"}
                 fields={(row) => [
-                  { label: "Outlet", value: row.outlet ?? "-" },
-                  { label: "Availability", value: row.avaibility ?? "-" },
-                  { label: "Visibility", value: row.visibility ?? "-" },
-                  { label: "Avg", value: row.avg ?? "-" },
+                  { label: "Outlet", value: formatAngka(row.outlet) },
+                  { label: "Availability", value: formatAngka(row.avaibility) },
+                  { label: "Visibility", value: formatAngka(row.visibility) },
+                  { label: "Avg", value: formatAngka(row.avg) },
                   { label: "Status", value: row.status ?? "-" },
                   { label: "Keterangan", value: row.keterangan ?? "-" },
                 ]}
@@ -520,7 +521,7 @@ export default function ActionPlanDetailView({
                         <td style={{ ...cellBase, textAlign: "right" }}>{formatRupiah(row.wbp ?? 0)}</td>
                         <td style={{ ...cellBase, textAlign: "right" }}>{formatRupiah(row.rbp ?? 0)}</td>
                         <td style={{ ...cellBase, textAlign: "right" }}>{formatRupiah(row.cbp ?? 0)}</td>
-                        <td style={{ ...cellBase, textAlign: "right" }}>{row.estimasiSales ?? "-"}</td>
+                        <td style={{ ...cellBase, textAlign: "right" }}>{formatAngka(row.estimasiSales)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -548,9 +549,9 @@ export default function ActionPlanDetailView({
                     {(detail.TargetEvent ?? []).map((row: any, i: number) => (
                       <tr key={row.id ?? i}>
                         <td style={cellBase}>{row.JenisProgram ?? "-"}</td>
-                        <td style={cellBase}>{row.target ?? "-"}</td>
+                        <td style={cellBase}>{formatAngka(row.target)}</td>
                         <td style={cellBase}>{row.brand ?? "-"}</td>
-                        <td style={{ ...cellBase, textAlign: "right" }}>{row.qty ?? "-"}</td>
+                        <td style={{ ...cellBase, textAlign: "right" }}>{formatAngka(row.qty)}</td>
                         <td style={{ ...cellBase, textAlign: "right" }}>{formatRupiah(row.harga ?? 0)}</td>
                         <td style={{ ...cellBase, textAlign: "right" }}>{formatRupiah(row.TargetPenjualan ?? 0)}</td>
                       </tr>
@@ -591,10 +592,10 @@ export default function ActionPlanDetailView({
                     {(detail.DataDistribusi ?? []).map((row: any, i: number) => (
                       <tr key={row.id ?? i}>
                         <td style={cellBase}>{row.wilayah ?? "-"}</td>
-                        <td style={{ ...cellBase, textAlign: "right" }}>{row.outlet ?? "-"}</td>
-                        <td style={{ ...cellBase, textAlign: "right" }}>{row.avaibility ?? "-"}</td>
-                        <td style={{ ...cellBase, textAlign: "right" }}>{row.visibility ?? "-"}</td>
-                        <td style={{ ...cellBase, textAlign: "right" }}>{row.avg ?? "-"}</td>
+                        <td style={{ ...cellBase, textAlign: "right" }}>{formatAngka(row.outlet)}</td>
+                        <td style={{ ...cellBase, textAlign: "right" }}>{formatAngka(row.avaibility)}</td>
+                        <td style={{ ...cellBase, textAlign: "right" }}>{formatAngka(row.visibility)}</td>
+                        <td style={{ ...cellBase, textAlign: "right" }}>{formatAngka(row.avg)}</td>
                         <td style={{ ...cellBase, background: C.orangeCell }}>{row.status ?? "-"}</td>
                         <td style={cellBase}>{row.keterangan ?? "-"}</td>
                       </tr>
@@ -645,7 +646,7 @@ export default function ActionPlanDetailView({
             rows={detail.anggaranBiaya ?? []}
             cardTitle={(row, i) => row.uraian || `Item ${i + 1}`}
             fields={(row) => [
-              { label: "QTY", value: row.qty ?? "-" },
+              { label: "QTY", value: formatAngka(row.qty) },
               { label: "Satuan", value: row.satuan ?? "-" },
               { label: "Harga / Unit", value: formatRupiah(row.hargaUnit ?? 0) },
               { label: "Total Biaya", value: formatRupiah(row.totalBiaya ?? 0) },
@@ -674,7 +675,7 @@ export default function ActionPlanDetailView({
               <tr key={row.id ?? i}>
                 <td style={{ ...cellBase, textAlign: "center" }}>{i + 1}</td>
                 <td style={cellBase}>{row.uraian ?? "-"}</td>
-                <td style={{ ...cellBase, textAlign: "right" }}>{row.qty ?? "-"}</td>
+                <td style={{ ...cellBase, textAlign: "right" }}>{formatAngka(row.qty)}</td>
                 <td style={cellBase}>{row.satuan ?? "-"}</td>
                 <td style={{ ...cellBase, textAlign: "right" }}>{formatRupiah(row.hargaUnit ?? 0)}</td>
                 <td style={{ ...cellBase, textAlign: "right" }}>{formatRupiah(row.totalBiaya ?? 0)}</td>
@@ -706,8 +707,8 @@ export default function ActionPlanDetailView({
             rows={detail.thl ?? []}
             cardTitle={(row, i) => row.jasaperorg || `Tenaga ${i + 1}`}
             fields={(row) => [
-              { label: "Jumlah Tenaga", value: row.jumlahtng ?? "-" },
-              { label: "Hari Kerja", value: row.harikerja ?? "-" },
+              { label: "Jumlah Tenaga", value: formatAngka(row.jumlahtng) },
+              { label: "Hari Kerja", value: formatAngka(row.harikerja) },
               { label: "Imbalan / Hari", value: formatRupiah(row.imbalanperhari ?? 0) },
               { label: "Total Imbalan", value: formatRupiah(row.estimasiTotal ?? 0) },
             ]}
@@ -735,8 +736,8 @@ export default function ActionPlanDetailView({
               <tr key={row.id ?? i}>
                 <td style={{ ...cellBase, textAlign: "center" }}>{i + 1}</td>
                 <td style={cellBase}>{row.jasaperorg ?? "-"}</td>
-                <td style={{ ...cellBase, textAlign: "right" }}>{row.jumlahtng ?? "-"}</td>
-                <td style={{ ...cellBase, textAlign: "right" }}>{row.harikerja ?? "-"}</td>
+                <td style={{ ...cellBase, textAlign: "right" }}>{formatAngka(row.jumlahtng)}</td>
+                <td style={{ ...cellBase, textAlign: "right" }}>{formatAngka(row.harikerja)}</td>
                 <td style={{ ...cellBase, textAlign: "right" }}>{formatRupiah(row.imbalanperhari ?? 0)}</td>
                 <td style={{ ...cellBase, textAlign: "right" }}>{formatRupiah(row.estimasiTotal ?? 0)}</td>
               </tr>
@@ -766,7 +767,7 @@ export default function ActionPlanDetailView({
             cardTitle={(row, i) => row.namaBarang || `Barang ${i + 1}`}
             fields={(row) => [
               { label: "Satuan", value: row.satuan ?? "-" },
-              { label: "QTY", value: row.qty ?? "-" },
+              { label: "QTY", value: formatAngka(row.qty) },
               { label: "Harga / Unit", value: formatRupiah(row.hargaUnit ?? 0) },
               { label: "Estimasi Total", value: formatRupiah(row.estimasiTotal ?? 0) },
             ]}
@@ -795,7 +796,7 @@ export default function ActionPlanDetailView({
                 <td style={{ ...cellBase, textAlign: "center" }}>{i + 1}</td>
                 <td style={cellBase}>{row.namaBarang ?? "-"}</td>
                 <td style={cellBase}>{row.satuan ?? "-"}</td>
-                <td style={{ ...cellBase, textAlign: "right" }}>{row.qty ?? "-"}</td>
+                <td style={{ ...cellBase, textAlign: "right" }}>{formatAngka(row.qty)}</td>
                 <td style={{ ...cellBase, textAlign: "right" }}>{formatRupiah(row.hargaUnit ?? 0)}</td>
                 <td style={{ ...cellBase, textAlign: "right" }}>{formatRupiah(row.estimasiTotal ?? 0)}</td>
               </tr>
@@ -825,7 +826,7 @@ export default function ActionPlanDetailView({
               rows={detail.brandjln ?? []}
               cardTitle={(row, i) => row.Programjln || `Program ${i + 1}`}
               fields={(row) => [
-                { label: "QTY (Bks)", value: row.qtybks ?? "-" },
+                { label: "QTY (Bks)", value: formatAngka(row.qtybks) },
                 { label: "Harga / Bks", value: formatRupiah(row.hrgbks ?? 0) },
                 { label: "Total Nominal", value: formatRupiah(row.Nominal ?? 0) },
               ]}
@@ -893,7 +894,7 @@ export default function ActionPlanDetailView({
                       <tr key={row.id ?? i}>
                         <td style={{ ...cellBase, textAlign: "center" }}>{i + 1}</td>
                         <td style={cellBase}>{row.Programjln ?? "-"}</td>
-                        <td style={{ ...cellBase, textAlign: "right" }}>{row.qtybks ?? "-"}</td>
+                        <td style={{ ...cellBase, textAlign: "right" }}>{formatAngka(row.qtybks)}</td>
                         <td style={{ ...cellBase, textAlign: "right" }}>{formatRupiah(row.hrgbks ?? 0)}</td>
                         <td style={{ ...cellBase, textAlign: "right" }}>{formatRupiah(row.Nominal ?? 0)}</td>
                       </tr>
@@ -958,7 +959,7 @@ export default function ActionPlanDetailView({
                 cardTitle={(row, i) => row.jenis || `Transfer ${i + 1}`}
                 fields={(row) => [
                   { label: "Tanggal Transfer", value: row.tanggal ?? "-" },
-                  { label: "Jumlah Transfer", value: row.jumlah ?? "-" },
+                  { label: "Jumlah Transfer", value: toNumber(row.jumlah) === null ? (row.jumlah ?? "-") : formatRupiah(Number(row.jumlah)) },
                 ]}
               />
             </div>
@@ -1015,7 +1016,7 @@ export default function ActionPlanDetailView({
                       <tr key={row.id ?? i}>
                         <td style={{ ...cellBase, background: C.orangeCell, textAlign: "center" }}>{row.jenis ?? "-"}</td>
                         <td style={{ ...cellBase, background: C.orangeCell, textAlign: "center" }}>{row.tanggal ?? "-"}</td>
-                        <td style={{ ...cellBase, background: C.orangeCell, textAlign: "center" }}>{row.jumlah ?? "-"}</td>
+                        <td style={{ ...cellBase, background: C.orangeCell, textAlign: "center" }}>{toNumber(row.jumlah) === null ? (row.jumlah ?? "-") : formatRupiah(Number(row.jumlah))}</td>
                       </tr>
                     ))}
                   </tbody>

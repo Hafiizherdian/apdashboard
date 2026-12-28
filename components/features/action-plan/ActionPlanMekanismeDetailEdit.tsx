@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import { formatAngka, parseAngka, isPlainColumn, isCurrencyColumn } from "@/lib/utils/formatAngka";
 import type { MekanismeSheet, MekanismeSubProgram } from "@/components/features/action-plan/ActionPlanMekanismeDetail";
 
 const C = {
@@ -40,17 +41,6 @@ const mobileInputStyle: React.CSSProperties = {
   outline: "none",
   background: "#fff",
 };
-
-// Kata kunci header yang dianggap kolom nominal Rupiah (case-insensitive).
-// Samakan dengan daftar di ActionPlanMekanismeDetail.tsx supaya konsisten antara mode edit & view.
-const CURRENCY_HEADER_KEYWORDS = ["harga", "biaya", "nominal", "imbalan", "rp", "estimasi"];
-
-function isCurrencyColumn(header: string | undefined): boolean {
-  if (!header) return false;
-  const h = header.toLowerCase();
-  // "rp" harus berdiri sendiri, supaya header seperti "Terpakai" tidak dianggap Rupiah.
-  return CURRENCY_HEADER_KEYWORDS.some((k) => (k === "rp" ? /\brp\b/.test(h) : h.includes(k)));
-}
 
 // ============================================================
 // Helper kolom: header, semua baris, dan total harus selalu sejajar
@@ -208,6 +198,37 @@ function CurrencyCellInput({
   );
 }
 
+/** Input kolom biasa: tampil dengan pemisah ribuan, diketik dan disimpan sebagai angka. */
+function NumberCellInput({
+  value,
+  onChange,
+  plain,
+  style,
+}: {
+  value: Cell;
+  onChange: (v: Cell) => void;
+  plain?: boolean;
+  style: React.CSSProperties;
+}) {
+  // draft dipakai selama fokus supaya koma desimal yang sedang diketik tidak hilang
+  const [draft, setDraft] = useState<string | null>(null);
+  const raw = String(value ?? "");
+  const shown = plain || raw === "" ? raw : formatAngka(value);
+
+  return (
+    <input
+      value={draft ?? shown}
+      onFocus={() => setDraft(shown)}
+      onBlur={() => setDraft(null)}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        onChange(plain ? e.target.value : parseAngka(e.target.value));
+      }}
+      style={style}
+    />
+  );
+}
+
 type ColumnActions = {
   onInsertColumn: (at: number) => void;
   onRemoveColumn: (col: number) => void;
@@ -260,7 +281,7 @@ function MobileRowCards({
   colCount: number;
   headerKolom: string[];
   currencyCols: boolean[];
-  onChangeCell: (rowIdx: number, colIdx: number, value: string) => void;
+  onChangeCell: (rowIdx: number, colIdx: number, value: Cell) => void;
   onRemoveRow: (rowIdx: number) => void;
   formatRupiah?: (v: number) => string;
 }) {
@@ -292,7 +313,7 @@ function MobileRowCards({
                   {currencyCols[ci] ? (
                     <CurrencyCellInput value={row[ci] ?? ""} onChange={(v) => onChangeCell(ri, ci, v)} formatRupiah={formatRupiah} mobile />
                   ) : (
-                    <input value={(row[ci] as any) ?? ""} onChange={(e) => onChangeCell(ri, ci, e.target.value)} style={mobileInputStyle} />
+                    <NumberCellInput value={row[ci]} onChange={(v) => onChangeCell(ri, ci, v)} plain={isPlainColumn(headerKolom[ci])} style={mobileInputStyle} />
                   )}
                 </div>
               </div>
@@ -316,7 +337,7 @@ function MobileTotalCard({
   colCount: number;
   headerKolom: string[];
   currencyCols: boolean[];
-  onChangeTotal: (colIdx: number, value: string) => void;
+  onChangeTotal: (colIdx: number, value: Cell) => void;
   formatRupiah?: (v: number) => string;
 }) {
   if (!totalRow.length) return null;
@@ -333,9 +354,10 @@ function MobileTotalCard({
               {currencyCols[ci] ? (
                 <CurrencyCellInput value={totalRow[ci] ?? ""} onChange={(v) => onChangeTotal(ci, v)} formatRupiah={formatRupiah} bold mobile />
               ) : (
-                <input
-                  value={(totalRow[ci] as any) ?? ""}
-                  onChange={(e) => onChangeTotal(ci, e.target.value)}
+                <NumberCellInput
+                  value={totalRow[ci]}
+                  onChange={(v) => onChangeTotal(ci, v)}
+                  plain={isPlainColumn(headerKolom[ci])}
                   style={{ ...mobileInputStyle, fontWeight: 700, background: "transparent", border: "1px solid rgba(0,0,0,0.2)" }}
                 />
               )}
@@ -362,9 +384,9 @@ function EditableMiniTable({
   isMobile,
 }: {
   sub: MekanismeSubProgram;
-  onChangeCell: (rowIdx: number, colIdx: number, value: string) => void;
+  onChangeCell: (rowIdx: number, colIdx: number, value: Cell) => void;
   onChangeHeader: (colIdx: number, value: string) => void;
-  onChangeTotal: (colIdx: number, value: string) => void;
+  onChangeTotal: (colIdx: number, value: Cell) => void;
   onAddRow: () => void;
   onRemoveRow: (rowIdx: number) => void;
   formatRupiah?: (v: number) => string;
@@ -443,9 +465,10 @@ function EditableMiniTable({
                         formatRupiah={formatRupiah}
                       />
                     ) : (
-                      <input
-                        value={row[ci] ?? ""}
-                        onChange={(e) => onChangeCell(ri, ci, e.target.value)}
+                      <NumberCellInput
+                        value={row[ci]}
+                        onChange={(v) => onChangeCell(ri, ci, v)}
+                        plain={isPlainColumn(sub.headerKolom[ci])}
                         style={inputStyle}
                       />
                     )}
@@ -477,9 +500,10 @@ function EditableMiniTable({
                         bold
                       />
                     ) : (
-                      <input
-                        value={sub.totalRow?.[ci] ?? ""}
-                        onChange={(e) => onChangeTotal(ci, e.target.value)}
+                      <NumberCellInput
+                        value={sub.totalRow?.[ci] ?? null}
+                        onChange={(v) => onChangeTotal(ci, v)}
+                        plain={isPlainColumn(sub.headerKolom[ci])}
                         style={{ ...inputStyle, fontWeight: 700 }}
                       />
                     )}

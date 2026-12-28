@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { formatAngka, toNumber, isPlainColumn, isCurrencyColumn } from "@/lib/utils/formatAngka";
 
 const C = {
   yellow: "#FFFF99",
@@ -54,21 +55,6 @@ function SectionBar({ children }: { children: React.ReactNode }) {
   );
 }
 
-function formatCell(v: string | number | null): string {
-  if (v === null || v === undefined || v === "") return "-";
-  return String(v);
-}
-
-// Kata kunci header yang dianggap kolom nominal Rupiah (case-insensitive).
-// Sesuaikan daftar ini kalau ada nama kolom lain di sheet MEKANISME yang perlu diformat currency.
-const CURRENCY_HEADER_KEYWORDS = ["harga", "biaya", "nominal", "imbalan", "rp", "budget", "penjualan", "biaya", "estimasi total"];
-
-function isCurrencyColumn(header: string | undefined): boolean {
-  if (!header) return false;
-  const h = header.toLowerCase();
-  return CURRENCY_HEADER_KEYWORDS.some((k) => h.includes(k));
-}
-
 /** Render satu tabel mini generik: header apapun kolomnya, rows apapun isinya. */
 function GenericMiniTable({
   sub,
@@ -84,10 +70,10 @@ function GenericMiniTable({
   const currencyCols = sub.headerKolom.map((h) => isCurrencyColumn(h));
 
   const renderCell = (cell: string | number | null, ci: number) => {
-    if (formatRupiah && currencyCols[ci] && typeof cell === "number") {
-      return formatRupiah(cell);
-    }
-    return formatCell(cell);
+    const n = toNumber(cell);
+    if (formatRupiah && currencyCols[ci] && n !== null) return formatRupiah(n);
+    if (isPlainColumn(sub.headerKolom[ci])) return cell === null || cell === "" ? "-" : String(cell);
+    return formatAngka(cell);
   };
 
   return (
@@ -120,7 +106,7 @@ function GenericMiniTable({
                 key={ci}
                 style={{
                   ...cellBase,
-                  textAlign: typeof cell === "number" ? "right" : ci === 0 ? "center" : "left",
+                  textAlign: toNumber(cell) !== null ? "right" : ci === 0 ? "center" : "left",
                 }}
               >
                 {renderCell(cell, ci)}
@@ -139,7 +125,7 @@ function GenericMiniTable({
                   ...cellBase,
                   background: ci === 0 ? C.totalRow : C.yellow,
                   fontWeight: 700,
-                  textAlign: typeof cell === "number" ? "right" : ci === 0 ? "center" : "left",
+                  textAlign: toNumber(cell) !== null ? "right" : ci === 0 ? "center" : "left",
                 }}
               >
                 {renderCell(cell, ci)}
