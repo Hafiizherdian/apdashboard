@@ -6,7 +6,7 @@ import { AreaConfig } from "@/lib/config/areaConfig";
 import { tk, Theme, Spinner, ConfirmModal, FormGroup, FONT_MONO, CardBox } from "@/components/layout/share";
 import {
   ActionPlanFilterBar,
-  DEFAULT_AP_FILTER_STATE,
+  useActionPlanFilters,
   EMPTY_AP_FILTER_OPTIONS,
   ActionPlanFilterState,
   ActionPlanFilterOptions,
@@ -171,13 +171,11 @@ const GAP = 8;
 async function apiFetchList(params: {
   page: number;
   pageSize: number;
-  search: string;
   filters: ActionPlanFilterState;
 }) {
   const qs = new URLSearchParams({
     page: String(params.page),
     pageSize: String(params.pageSize),
-    ...(params.search ? { search: params.search } : {}),
     ...filterStateToParams(params.filters),
   });
   const res = await fetch(`/api/action-plan?${qs.toString()}`);
@@ -222,7 +220,7 @@ async function apiUpload(file: File, regional: string) {
 // ---------- Component ----------
 
 export default function EntriAP({ theme }: { theme: Theme }) {
-  const [filters, setFilters] = useState<ActionPlanFilterState>(DEFAULT_AP_FILTER_STATE);
+  const [filters, setFilters, filtersReady] = useActionPlanFilters();
   const [filterOptions, setFilterOptions] = useState<ActionPlanFilterOptions>(EMPTY_AP_FILTER_OPTIONS);
   const [sortBy, setSortBy] = useState<string>("");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
@@ -268,7 +266,6 @@ export default function EntriAP({ theme }: { theme: Theme }) {
   const [items, setItems] = useState<ActionPlanListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
   const [loadingList, setLoadingList] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
 
@@ -323,10 +320,11 @@ useEffect(() => {
   };
 
   const fetchList = useCallback(async () => {
+    if (!filtersReady) return;
     setLoadingList(true);
     setListError(null);
     try {
-      const { items, total } = await apiFetchList({ page, pageSize, search, filters });
+      const { items, total } = await apiFetchList({ page, pageSize, filters });
       setItems(items);
       setTotal(total);
     } catch (err) {
@@ -337,7 +335,7 @@ useEffect(() => {
     } finally {
       setLoadingList(false);
     }
-  }, [page, search, filters]);
+  }, [page, filters, filtersReady]);
 
   useEffect(() => {
     fetchList();
@@ -511,7 +509,7 @@ const sortedItems = [...items].sort((a, b) => {
 
   return (
     
-    <div className="p-2 space-y-2" style={{ backgroundColor: t.pagebg, color: t.text, minHeight: "100vh" }}>
+    <div className="space-y-2" style={{ backgroundColor: t.pagebg, color: t.text, minHeight: "100vh" }}>
       {!selectedId && (
         <>
         {/* Filter
@@ -524,15 +522,7 @@ const sortedItems = [...items].sort((a, b) => {
               - bleedTop={false} -> jangan tarik ke atas (marginTop negatif),
                                 supaya TIDAK overlap/numpuk sama card Upload
                                 di atasnya. Sticky tetap jalan normal. */}
-          <ActionPlanFilterBar
-            value={filters}
-            onChange={handleFilterChange}
-            options={filterOptions}
-            theme={theme}
-            isMobile={isMobile}
-            inset={28}
-            bleedTop={true}
-          />
+          <ActionPlanFilterBar value={filters} onChange={handleFilterChange} options={filterOptions} theme={theme} isMobile={isMobile} />
           <div className="flex items-center justify-between flex-wrap gap-2">
   {/* <h1 className="text-xl font-semibold">Entri Action Plan</h1> */}
           </div>
@@ -660,16 +650,6 @@ const sortedItems = [...items].sort((a, b) => {
 
           
 
-          {/* Search */}
-          <input
-            type="text"
-            placeholder="Cari no. AP / perwakilan / brand / program..."
-            value={search}
-            onChange={(e) => { setPage(1); setSearch(e.target.value); }}
-            className="w-full px-3 py-2 border rounded-md text-sm outline-none"
-            style={{ backgroundColor: t.inputBg, borderColor: t.borderInput, color: t.text }}
-          />
-
           {listError && (
             <div className="p-3 rounded-md text-sm border" style={{ backgroundColor: t.red.bg, color: t.red.text, borderColor: t.red.border }}>
               {listError}
@@ -690,7 +670,7 @@ const sortedItems = [...items].sort((a, b) => {
               className="border rounded-md py-10 text-center"
               style={{ borderColor: t.border, backgroundColor: t.cardbg, color: t.textMuted }}
             >
-              Belum ada data. Upload file Action Plan untuk mulai.
+              {filters.search ? "Tidak ada hasil pencarian." : "Belum ada data. Upload file Action Plan untuk mulai."}
             </div>
           ) : isMobile ? (
             <div className="flex flex-col gap-4">

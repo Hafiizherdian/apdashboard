@@ -6,9 +6,9 @@ import { Table, TableColumn } from "@/components/ui/Table";
 import { FolderTabs } from "@/components/ui/FolderTabs";
 import {
   ActionPlanFilterBar,
-  DEFAULT_AP_FILTER_STATE,
-  EMPTY_AP_FILTER_OPTIONS,
+  useActionPlanFilters,
   ActionPlanFilterState,
+  EMPTY_AP_FILTER_OPTIONS,
   ActionPlanFilterOptions,
   filterStateToParams,
 } from "@/components/ui/Filter";
@@ -44,7 +44,7 @@ interface TableRow {
 function DataAP({ theme }: { theme: Theme }) {
   const t = tk[theme];
 
-  const [filters, setFilters] = useState<ActionPlanFilterState>(DEFAULT_AP_FILTER_STATE);
+  const [filters, setFilters, filtersReady] = useActionPlanFilters();
   const [filterOptions, setFilterOptions] = useState<ActionPlanFilterOptions>(EMPTY_AP_FILTER_OPTIONS);
   const [sortBy, setSortBy] = useState<string>('');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
@@ -84,6 +84,7 @@ function DataAP({ theme }: { theme: Theme }) {
   const [error, setError] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
+    if (!filtersReady) return;
     setLoading(true);
     setError(null);
     try {
@@ -103,7 +104,7 @@ function DataAP({ theme }: { theme: Theme }) {
     } finally {
       setLoading(false);
     }
-  }, [filters]);
+  }, [filters, filtersReady]);
 
   useEffect(() => {
     fetchData();
@@ -226,7 +227,13 @@ function DataAP({ theme }: { theme: Theme }) {
     setFilters(next);
   };
 
-  const sortedData = [...data].sort((a, b) => {
+  // Disaring juga di client, jadi tetap jalan kalau API view=table belum membaca `search`
+  const keyword = filters.search.trim().toLowerCase();
+  const matchedData = keyword
+    ? data.filter((row) => [row.no, row.area, row.brand, row.program].some((v) => v?.toLowerCase().includes(keyword)))
+    : data;
+
+  const sortedData = [...matchedData].sort((a, b) => {
     if (!sortBy) return 0;
     const valA = (a as any)[sortBy];
     const valB = (b as any)[sortBy];
@@ -253,114 +260,114 @@ function DataAP({ theme }: { theme: Theme }) {
             {loading ? (
               <div className="py-10 text-center text-sm" style={{ color: t.textMuted }}>Memuat data...</div>
             ) : sortedData.length === 0 ? (
-              <div className="py-10 text-center text-sm" style={{ color: t.textMuted }}>Belum ada data Action Plan.</div>
+              <div className="py-10 text-center text-sm" style={{ color: t.textMuted }}>{keyword ? "Tidak ada hasil pencarian." : "Belum ada data Action Plan."}</div>
             ) : isMobile ? (
               /* ===== TAMPILAN CARD UNTUK MOBILE & TABLET (PERSIS ENTRI AP) ===== */
               <div className="flex flex-col gap-4">
-  {sortedData.map((row) => (
-    <div
-      key={row.no}
-      className="group rounded-xl border p-4 flex flex-col gap-3 shadow-sm hover:shadow-md transition-all duration-200 ease-in-out"
-      style={{ borderColor: t.border, backgroundColor: t.cardbg, color: t.text }}
-    >
-      {/* HEADER: Nomor, Judul Program & Brand */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <div 
-            className="text-xs font-semibold tracking-wider uppercase mb-1 opacity-70"
-          >
-            {row.no || "-"}
-          </div>
-          {/* Judul Program difokuskan menjadi elemen teks terbesar */}
-          <h3 className="text-base font-bold leading-tight line-clamp-2">
-            {row.program || "-"}
-          </h3>
-        </div>
-        <span
-          className="px-2.5 py-1 rounded-md text-xs font-semibold shrink-0 shadow-sm"
-          style={{ 
-            backgroundColor: t.chipGreen.bg, 
-            color: t.chipGreen.text, 
-            border: `1px solid ${t.chipGreen.border}` 
-          }}
-        >
-          {row.brand || "-"}
-        </span>
-      </div>
+                {sortedData.map((row) => (
+                  <div
+                    key={row.no}
+                    className="group rounded-xl border p-4 flex flex-col gap-3 shadow-sm hover:shadow-md transition-all duration-200 ease-in-out"
+                    style={{ borderColor: t.border, backgroundColor: t.cardbg, color: t.text }}
+                  >
+                    {/* HEADER: Nomor, Judul Program & Brand */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div 
+                          className="text-xs font-semibold tracking-wider uppercase mb-1 opacity-70"
+                        >
+                          {row.no || "-"}
+                        </div>
+                        {/* Judul Program difokuskan menjadi elemen teks terbesar */}
+                        <h3 className="text-base font-bold leading-tight line-clamp-2">
+                          {row.program || "-"}
+                        </h3>
+                      </div>
+                      <span
+                        className="px-2.5 py-1 rounded-md text-xs font-semibold shrink-0 shadow-sm"
+                        style={{ 
+                          backgroundColor: t.chipGreen.bg, 
+                          color: t.chipGreen.text, 
+                          border: `1px solid ${t.chipGreen.border}` 
+                        }}
+                      >
+                        {row.brand || "-"}
+                      </span>
+                    </div>
 
-      {/* BODY: Lokasi / Area */}
-      <div className="flex items-center gap-2 text-sm opacity-80">
-        <Landmark size={14} className="shrink-0" />
-        <span className="truncate">{row.area || "-"}</span>
-      </div>
+                    {/* BODY: Lokasi / Area */}
+                    <div className="flex items-center gap-2 text-sm opacity-80">
+                      <Landmark size={14} className="shrink-0" />
+                      <span className="truncate">{row.area || "-"}</span>
+                    </div>
 
-      {/* DIVIDER */}
-      <hr className="border-t border-dashed my-1 opacity-40" style={{ borderColor: t.border }} />
+                    {/* DIVIDER */}
+                    <hr className="border-t border-dashed my-1 opacity-40" style={{ borderColor: t.border }} />
 
-      {/* FOOTER INFO: Periode & Biaya */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-medium opacity-80">
-          <Calendar size={14} className="shrink-0" />
-          <span>
-            {formatDate(row.mulai)} <span className="mx-1 opacity-50">→</span> {formatDate(row.selesai) || "-"}
-          </span>
-        </div>
-      </div>
-      <div className="flex items-center gap-1.5 text-xs font-medium opacity-80"> 
-        <FileText size={14} className="shrink-0" />
-        <span>
-          Anggaran biaya: {formatRupiah(row.Angbiaya)}
-        </span>
-      </div>
-      <div className="flex items-center gap-1.5 text-xs font-medium opacity-80"> 
-        <FileText size={14} className="shrink-0" />
-        <span>
-          Anggaran jasa: {formatRupiah(row.jasa)}
-        </span>
-      </div>
-      <div className="flex items-center gap-1.5 text-xs font-medium opacity-80"> 
-        <FileText size={14} className="shrink-0" />
-        <span>
-          Anggaran posm: {formatRupiah(row.posm)}
-        </span>
-      </div>
-      <div className="flex items-center gap-1.5 text-xs font-medium opacity-80"> 
-        <FileText size={14} className="shrink-0" />
-        <span>
-          Anggaran trial: {formatRupiah(row.trial)}
-        </span>
-      </div>
-      <div className="flex items-center gap-1.5 text-xs font-medium opacity-80"> 
-        <FileText size={14} className="shrink-0" />
-        <span>
-          COST RATIO: {row.costratio !== null ? `${(row.costratio * 100).toFixed(2)}%` : "-"}
-        </span>
-      </div>
-      <div className="flex items-center gap-1.5 text-xs font-medium opacity-80">
-        <FileText size={14} className="shrink-0" />
-        <span>
-          Total biaya: {formatRupiah(row.Totbiaya)}
-        </span>
-      </div>
+                    {/* FOOTER INFO: Periode & Biaya */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-xs font-medium opacity-80">
+                        <Calendar size={14} className="shrink-0" />
+                        <span>
+                          {formatDate(row.mulai)} <span className="mx-1 opacity-50">→</span> {formatDate(row.selesai) || "-"}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-xs font-medium opacity-80"> 
+                      <FileText size={14} className="shrink-0" />
+                      <span>
+                        Anggaran biaya: {formatRupiah(row.Angbiaya)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-xs font-medium opacity-80"> 
+                      <FileText size={14} className="shrink-0" />
+                      <span>
+                        Anggaran jasa: {formatRupiah(row.jasa)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-xs font-medium opacity-80"> 
+                      <FileText size={14} className="shrink-0" />
+                      <span>
+                        Anggaran posm: {formatRupiah(row.posm)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-xs font-medium opacity-80"> 
+                      <FileText size={14} className="shrink-0" />
+                      <span>
+                        Anggaran trial: {formatRupiah(row.trial)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-xs font-medium opacity-80"> 
+                      <FileText size={14} className="shrink-0" />
+                      <span>
+                        COST RATIO: {row.costratio !== null ? `${(row.costratio * 100).toFixed(2)}%` : "-"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-xs font-medium opacity-80">
+                      <FileText size={14} className="shrink-0" />
+                      <span>
+                        Total biaya: {formatRupiah(row.Totbiaya)}
+                      </span>
+                    </div>
 
-      {/* ACTIONS: Tombol Detail */}
-      <div className="flex items-center justify-end pt-2 mt-1">
-        <button
-          onClick={() => openDetail(row)}
-          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity shadow-sm focus:ring-2 focus:ring-offset-1 focus:outline-none"
-          style={{ 
-            background: t.emerald.text, 
-            color: t.cardbg, 
-            border: 'none', 
-            cursor: 'pointer' 
-          }}
-        >
-          <FileText size={14} /> Detail
-        </button>
-      </div>
-    </div>
-  ))}
-</div>
+                    {/* ACTIONS: Tombol Detail */}
+                    <div className="flex items-center justify-end pt-2 mt-1">
+                      <button
+                        onClick={() => openDetail(row)}
+                        className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity shadow-sm focus:ring-2 focus:ring-offset-1 focus:outline-none"
+                        style={{ 
+                          background: t.emerald.text, 
+                          color: t.cardbg, 
+                          border: 'none', 
+                          cursor: 'pointer' 
+                        }}
+                      >
+                        <FileText size={14} /> Detail
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             ) : (
               /* ===== TAMPILAN TABEL UNTUK DESKTOP ===== */
               <Table theme={theme} maxHeight="calc(120vh - 160px)" data={sortedData} columns={columns} rowKey={(row) => row.no} sortBy={sortBy} sortOrder={sortOrder} onSort={handleSort} />

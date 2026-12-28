@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Search, X } from 'lucide-react';
 import { tk, Theme } from '../layout/share';
 
 interface RegionalOpt {
@@ -30,10 +31,11 @@ export interface ActionPlanFilterState {
   kategori: string;
   brand: string;
   status: string;
+  search: string;
 }
 
 export const DEFAULT_AP_FILTER_STATE: ActionPlanFilterState = {
-  regional: 'all', area: 'all', kategori: 'all', brand: 'all', status: 'all',
+  regional: 'all', area: 'all', kategori: 'all', brand: 'all', status: 'all', search: '',
 };
 
 // Opsi dinamis yang di-fetch dari /api/action-plan/filter-options
@@ -61,7 +63,96 @@ export function filterStateToParams(filters: ActionPlanFilterState): Record<stri
   if (filters.kategori !== 'all') params.kategori = filters.kategori;
   if (filters.brand !== 'all') params.brand = filters.brand;
   if (filters.status !== 'all') params.status = filters.status;
+  if (filters.search.trim()) params.search = filters.search.trim();
   return params;
+}
+
+// ===== Filter bersama: bertahan saat pindah halaman & refresh (per tab browser) =====
+const STORAGE_KEY = 'ap-filters';
+const listeners = new Set<() => void>();
+let current: ActionPlanFilterState | null = null;
+
+function getFilters(): ActionPlanFilterState {
+  if (current) return current;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '{}');
+    current = { ...DEFAULT_AP_FILTER_STATE, ...saved };
+  } catch {
+    current = DEFAULT_AP_FILTER_STATE;
+  }
+  return current!;
+}
+
+function setFilters(next: ActionPlanFilterState) {
+  current = next;
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    /* storage diblokir: filter tetap tersimpan di memori */
+  }
+  listeners.forEach((notify) => notify());
+}
+
+const subscribe = (notify: () => void) => {
+  listeners.add(notify);
+  return () => { listeners.delete(notify); };
+};
+const noopSubscribe = () => () => {};
+
+/**
+ * Pengganti useState untuk filter action plan.
+ * `ready` false selama hydration, jadi tunggu dulu sebelum fetch.
+ */
+export function useActionPlanFilters() {
+  const filters = useSyncExternalStore(subscribe, getFilters, () => DEFAULT_AP_FILTER_STATE);
+  const ready = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  return [filters, setFilters, ready] as const;
+}
+
+const SEARCH_DELAY = 400;
+
+/** Input search; onChange baru dipanggil setelah user berhenti mengetik. */
+function FilterSearch({ value, onChange, theme, compact }: {
+  value: string; onChange: (v: string) => void; theme: Theme; compact?: boolean;
+}) {
+  const t = tk[theme];
+  const [draft, setDraft] = useState(value);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  // sinkron kalau value diubah dari luar (mis. reset filter)
+  useEffect(() => setDraft(value), [value]);
+
+  useEffect(() => {
+    if (draft === value) return;
+    const timer = setTimeout(() => onChangeRef.current(draft), SEARCH_DELAY);
+    return () => clearTimeout(timer);
+  }, [draft, value]);
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, border: `1px solid ${t.text}`, borderRadius: compact ? 6 : 8, padding: compact ? '0 7px' : '0 10px', background: t.selectBg, flex: compact ? '1 0 220px' : undefined, minWidth: 0 }}>
+      <Search size={13} color='#93C47D' aria-hidden style={{ flexShrink: 0 }} />
+      <input
+        type="text"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') onChangeRef.current(draft); }}
+        placeholder="Cari no. AP / area / brand / program..."
+        aria-label="Cari action plan"
+        style={{ flex: 1, minWidth: 0, width: '100%', background: 'transparent', border: 'none', outline: 'none', padding: compact ? '4px 0' : '7px 0', fontSize: compact ? 11 : 12, fontFamily: 'IBM Plex Mono,monospace', color: t.text }}
+      />
+      {draft && (
+        <button
+          type="button"
+          onClick={() => { setDraft(''); onChangeRef.current(''); }}
+          aria-label="Hapus pencarian"
+          style={{ display: 'flex', background: 'none', border: 'none', padding: 2, cursor: 'pointer', color: t.text, flexShrink: 0 }}
+        >
+          <X size={12} />
+        </button>
+      )}
+    </div>
+  );
 }
 
 function ActionPlanFilterBar({
@@ -103,6 +194,7 @@ function ActionPlanFilterBar({
   const t = tk[theme];
   const set = (key: keyof ActionPlanFilterState) =>
     (e: React.ChangeEvent<HTMLSelectElement>) => onChange({ ...value, [key]: e.target.value });
+  const setSearch = (search: string) => onChange({ ...value, search });
 
   const [regionalOptions, setRegionalOptions] = useState<RegionalOpt[]>([]);
 
@@ -144,6 +236,8 @@ function ActionPlanFilterBar({
             : null),
         }}
       >
+        
+
         <FilterSelect label="Regional" accentColor="#10b981" value={value.regional} onChange={set('regional')} theme={theme} compact>
           <option value="all" style={{ background: t.inputBg }}>Semua Regional</option>
           {regionalOptions.map((r) => (
@@ -170,6 +264,8 @@ function ActionPlanFilterBar({
           <option value="all" style={{ background: t.inputBg }}>Semua Status</option>
           {options.status.map((s) => <option key={s} value={s} style={{ background: t.inputBg }}>{s}</option>)}
         </FilterSelect>
+
+        <FilterSearch value={value.search} onChange={setSearch} theme={theme} compact />
       </div>
     );
   }
@@ -181,6 +277,10 @@ function ActionPlanFilterBar({
         Filter Data
       </span>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, alignItems: 'center' }}>
+        <div style={{ gridColumn: '1 / -1' }}>
+          <FilterSearch value={value.search} onChange={setSearch} theme={theme} />
+        </div>
+
         <FilterSelect label="Regional" accentColor="#10b981" value={value.regional} onChange={set('regional')} theme={theme} fullWidth>
           <option value="all" style={{ background: t.inputBg }}>Semua Regional</option>
           {regionalOptions.map((r) => (
@@ -214,4 +314,4 @@ function ActionPlanFilterBar({
   );
 }
 
-export { FilterSelect, ActionPlanFilterBar };
+export { FilterSelect, FilterSearch, ActionPlanFilterBar };

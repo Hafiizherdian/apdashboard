@@ -8,9 +8,8 @@ import { Files, FileSearchCorner } from 'lucide-react';
 import { Pie, PieChart, Sector, Cell, ResponsiveContainer, PieSectorDataItem } from 'recharts';
 import {
   ActionPlanFilterBar,
-  DEFAULT_AP_FILTER_STATE,
+  useActionPlanFilters,
   EMPTY_AP_FILTER_OPTIONS,
-  ActionPlanFilterState,
   ActionPlanFilterOptions,
   filterStateToParams,
 } from "@/components/ui/Filter";
@@ -390,7 +389,7 @@ function RegionalPieChart({ theme, data, loading }: { theme: Theme; data: Region
 function Overview({ theme }: { theme: Theme }) {
   const t = tk[theme];
 
-  const [filters, setFilters] = useState<ActionPlanFilterState>(DEFAULT_AP_FILTER_STATE);
+  const [filters, setFilters, filtersReady] = useActionPlanFilters();
   const [filterOptions, setFilterOptions] = useState<ActionPlanFilterOptions>(EMPTY_AP_FILTER_OPTIONS);
 
   useEffect(() => {
@@ -432,6 +431,7 @@ function Overview({ theme }: { theme: Theme }) {
   const [regionalLoading, setRegionalLoading] = useState(false);
 
   const fetchSummary = useCallback(async () => {
+    if (!filtersReady) return;
     setLoading(true);
     setError(null);
     try {
@@ -446,9 +446,10 @@ function Overview({ theme }: { theme: Theme }) {
     } finally {
       setLoading(false);
     }
-  }, [filters]);
+  }, [filters, filtersReady]);
 
   const fetchKategoriData = useCallback(async () => {
+    if (!filtersReady) return;
     setKategoriLoading(true);
     try {
       const qs = new URLSearchParams(filterStateToParams(filters));
@@ -463,9 +464,10 @@ function Overview({ theme }: { theme: Theme }) {
     } finally {
       setKategoriLoading(false);
     }
-  }, [filters]);
+  }, [filters, filtersReady]);
 
   const fetchRegionalData = useCallback(async () => {
+    if (!filtersReady) return;
     setRegionalLoading(true);
     try {
       const qs = new URLSearchParams(filterStateToParams(filters));
@@ -479,7 +481,7 @@ function Overview({ theme }: { theme: Theme }) {
     } finally {
       setRegionalLoading(false);
     }
-  }, [filters]);
+  }, [filters, filtersReady]);
 
   useEffect(() => {
     fetchSummary();

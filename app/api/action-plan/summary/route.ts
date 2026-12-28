@@ -19,12 +19,14 @@ export async function GET(req: NextRequest) {
     const kategori = searchParams.get("kategori");
     const brand = searchParams.get("brand");
     const status = searchParams.get("status");
+    const search = searchParams.get("search")?.trim() || undefined;
     const filters = {
       regional: regional && regional !== "all" ? regional : undefined,
       area: area && area !== "all" ? area : undefined,
       kategori: kategori && kategori !== "all" ? kategori : undefined,
       brand: brand && brand !== "all" ? brand : undefined,
       status: status && status !== "all" ? toStatus(status) : undefined,
+      search,
     };
 
     const summary = await getActionPlanSummary(filters);

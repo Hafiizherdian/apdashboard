@@ -1,12 +1,12 @@
-import { pool } from "@/lib/config/db"; // sesuaikan kalau nama export/path beda
+import { pool } from "@/lib/config/db";
 import { parseActionPlanBuffer, type ActionPlanParsed, type MekanismeSheet,type EvaluasiSheet } from "@/lib/utils/parseActionsPlan";
 import type { PoolClient } from "pg";
 
-// ---------- Status ----------
+// Status
 
 export type ActionPlanStatus = "Running" | "Closed" | "Diperpanjang" | "Dibatalkan";
 
-// ---------- Types (mirror frontend ActionPlanDetail) ----------
+// Types (mirror frontend ActionPlanDetail)
 
 export interface ActionPlanListItem {
   id: number;
@@ -89,7 +89,7 @@ export interface ActionPlanDetail extends ActionPlanListItem {
   }[];
 }
 
-// ---------- Filter (Area / Kategori / Brand / Status) ----------
+// Filter (Area / Kategori / Brand / Status)
 
 export interface ActionPlanFilters {
   regional?: string;
@@ -97,7 +97,11 @@ export interface ActionPlanFilters {
   kategori?: string;  // -> kolom jenis_program
   brand?: string;     // -> kolom brand
   status?: ActionPlanStatus;
+  search?: string;    // -> cari di beberapa kolom sekaligus (lihat SEARCH_COLUMNS)
 }
+
+/** Kolom yang dicari oleh kotak search. Dipakai daftar DAN Overview, jadi angkanya selalu cocok. */
+const SEARCH_COLUMNS = ["no_action_plan", "perwakilan_agen", "lokasi_program", "brand", "nama_program"];
 
 /**
  * Bangun potongan SQL "kolom = $n AND ..." dari filter yang aktif,
@@ -114,6 +118,12 @@ function buildFilterClause(
   const prefix = tableAlias ? `${tableAlias}.` : "";
   const idCol = tableAlias ? `${tableAlias}.id` : "id";
   const clauses: string[] = [];
+
+  if (filters.search) {
+    params.push(`%${filters.search}%`);
+    const p = `$${params.length}`;
+    clauses.push(`(${SEARCH_COLUMNS.map((col) => `${prefix}${col} ILIKE ${p}`).join(" OR ")})`);
+  }
 
   if (filters.regional) {
     params.push(filters.regional);
@@ -205,17 +215,7 @@ export async function listActionPlans(opts: {
   const params: unknown[] = [];
   const conditions: string[] = [];
 
-  if (search) {
-    params.push(`%${search}%`);
-    conditions.push(`(
-      no_action_plan ILIKE $${params.length}
-      OR perwakilan_agen ILIKE $${params.length}
-      OR brand ILIKE $${params.length}
-      OR nama_program ILIKE $${params.length}
-    )`);
-  }
-
-  const filterClause = buildFilterClause(filters, params);
+  const filterClause = buildFilterClause({ ...filters, search }, params);
   if (filterClause) conditions.push(filterClause);
 
   const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
@@ -290,17 +290,7 @@ export async function listActionPlansTable(opts: {
   const params: unknown[] = [];
   const conditions: string[] = [];
 
-  if (search) {
-    params.push(`%${search}%`);
-    conditions.push(`(
-      ap.no_action_plan ILIKE $${params.length}
-      OR ap.perwakilan_agen ILIKE $${params.length}
-      OR ap.brand ILIKE $${params.length}
-      OR ap.nama_program ILIKE $${params.length}
-    )`);
-  }
-
-  const filterClause = buildFilterClause(filters, params, "ap");
+  const filterClause = buildFilterClause({ ...filters, search }, params, "ap");
   if (filterClause) conditions.push(filterClause);
 
   const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
