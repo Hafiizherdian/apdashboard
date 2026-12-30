@@ -36,7 +36,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const file = (await req.formData()).get("file");
     if (!(file instanceof File)) return fail("File tidak ditemukan.", 400);
     if (!/\.(xlsx|xlsm)$/i.test(file.name)) return fail("Format file harus .xlsx atau .xlsm", 400);
-    if (file.size > MAX_SIZE) return fail("Ukuran file maksimal 5 MB.", 400);
+    // if (file.size > MAX_SIZE) return fail("Ukuran file maksimal 5 MB.", 400);
     if (!(await actionPlanExists(id))) return fail("Action plan tidak ditemukan", 404);
 
     const parsed = await parseAnalisaBuffer(Buffer.from(await file.arrayBuffer()));
