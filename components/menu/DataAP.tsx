@@ -15,6 +15,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import ActionPlanDetailView from "@/components/features/action-plan/ActionPlanDetailView";
 import EvaluasiDetailView from "@/components/features/evaluasi/EvaluasiDetailView";
+import AnalisaView from "@/components/features/analisa/AnalisaView"
 
 const GAP = 8;
 
@@ -128,7 +129,7 @@ function DataAP({ theme }: { theme: Theme }) {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailData, setDetailData] = useState<any>(null);
-  const [detailTab, setDetailTab] = useState<'program' | 'evaluasi'>('program'); 
+  const [detailTab, setDetailTab] = useState<'program' | 'analisa' | 'evaluasi'>('program'); 
 
   const openDetail = useCallback(async (row: TableRow) => {
     setDetailOpen(true);
@@ -227,13 +228,7 @@ function DataAP({ theme }: { theme: Theme }) {
     setFilters(next);
   };
 
-  // Disaring juga di client, jadi tetap jalan kalau API view=table belum membaca `search`
-  const keyword = filters.search.trim().toLowerCase();
-  const matchedData = keyword
-    ? data.filter((row) => [row.no, row.area, row.brand, row.program].some((v) => v?.toLowerCase().includes(keyword)))
-    : data;
-
-  const sortedData = [...matchedData].sort((a, b) => {
+  const sortedData = [...data].sort((a, b) => {
     if (!sortBy) return 0;
     const valA = (a as any)[sortBy];
     const valB = (b as any)[sortBy];
@@ -260,7 +255,7 @@ function DataAP({ theme }: { theme: Theme }) {
             {loading ? (
               <div className="py-10 text-center text-sm" style={{ color: t.textMuted }}>Memuat data...</div>
             ) : sortedData.length === 0 ? (
-              <div className="py-10 text-center text-sm" style={{ color: t.textMuted }}>{keyword ? "Tidak ada hasil pencarian." : "Belum ada data Action Plan."}</div>
+              <div className="py-10 text-center text-sm" style={{ color: t.textMuted }}>{filters.search ? "Tidak ada hasil pencarian." : "Belum ada data Action Plan."}</div>
             ) : isMobile ? (
               /* ===== TAMPILAN CARD UNTUK MOBILE & TABLET (PERSIS ENTRI AP) ===== */
               <div className="flex flex-col gap-4">
@@ -382,10 +377,10 @@ function DataAP({ theme }: { theme: Theme }) {
           className="rounded-2xl overflow-hidden shadow-sm flex flex-col"
           style={{ backgroundColor: t.cardbg, border: `1px solid ${t.borderCard}`, minHeight: 'calc(100vh - 16px)' }}
         >
-          {/* Header */}
+          {/* Header (sama dengan EntriAP) */}
           <div
-            className="shrink-0 flex items-center justify-between gap-3 flex-wrap"
-            style={{ padding: '12px 16px', borderBottom: detailData ? undefined : `1px solid ${t.borderCard}` }}
+            className="shrink-0 px-5 py-4 flex items-center justify-between gap-3 flex-wrap"
+            style={{ backgroundColor: t.headerbg, borderBottom: `1px solid ${t.border}` }}
           >
             <div className="flex items-center gap-3 min-w-0">
               <button
@@ -396,15 +391,25 @@ function DataAP({ theme }: { theme: Theme }) {
                 <ArrowLeft size={16} />
                 Kembali
               </button>
-              <span style={{ fontWeight: 700, fontSize: 14, color: t.textSub }}>
-                {detailLoading || !detailData ? "Memuat detail..." : (detailData.nama_program || "Detail Action Plan")}
-              </span>
+              {!isMobile && <img src="logo-cgkn.png" alt="CGKN" width={20} height={20} />}
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold truncate" style={{ color: t.text }}>
+                  {detailLoading || !detailData ? "Memuat detail..." : (detailData.nama_program || "Detail Action Plan")}
+                </h2>
+                {!detailLoading && detailData && (
+                  <div className="flex items-center gap-2 mt-0.5 text-xs" style={{ color: t.textMuted, fontFamily: 'IBM Plex Mono,monospace' }}>
+                    <span>{detailData.no_action_plan || "-"}</span>
+                    <span style={{ opacity: 0.5 }}>•</span>
+                    <span className="truncate">{detailData.brand || "-"}</span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
           {/* Tab Program / Evaluasi */}
           {!detailLoading && detailData && (
-            <div className="shrink-0">
+            <div className="shrink-0" style={{ backgroundColor: t.headerbg }}>
               <FolderTabs
                 theme={theme}
                 ariaLabel="Bagian detail action plan"
@@ -412,6 +417,7 @@ function DataAP({ theme }: { theme: Theme }) {
                 onChange={setDetailTab}
                 tabs={[
                   { id: 'program', label: 'Detail Program' },
+                  { id: 'analisa', label: 'Analisa'},
                   { id: 'evaluasi', label: 'Evaluasi' },
                 ]}
               />
@@ -431,6 +437,8 @@ function DataAP({ theme }: { theme: Theme }) {
             {!detailLoading && !detailError && detailData && (
               detailTab === 'program' ? (
                 <ActionPlanDetailView detail={detailData} formatRupiah={(v) => formatRupiah(v)} isMobile={isMobile} />
+                ) : detailTab === "analisa" ? (
+                                <AnalisaView key={detailData.id} actionPlanId={detailData.id} theme={theme} />
               ) : (
                 <EvaluasiDetailView evaluasi={detailData.evaluasiDetail} formatRupiah={(v) => formatRupiah(v)} isMobile={isMobile} />
               )

@@ -14,8 +14,8 @@ interface FolderTabsProps<K extends string> {
 const HEIGHT = 40;
 const CAP = 30;
 
-/** Sisi miring tab dengan sudut atas membulat */
-function Cap({ flip }: { flip?: boolean }) {
+/** Sisi miring tab dengan sudut atas membulat, lengkap dengan garis tepi luarnya */
+function Cap({ line, flip }: { line: string; flip?: boolean }) {
   return (
     <svg
       width={CAP} height={HEIGHT} viewBox={`0 0 ${CAP} ${HEIGHT}`} aria-hidden
@@ -27,6 +27,8 @@ function Cap({ flip }: { flip?: boolean }) {
       }}
     >
       <path d="M0 40 L18 7 Q22 0 30 0 L30 40 Z" />
+      {/* garis tepi: sisi miring + atas, bagian bawah dibiarkan terbuka */}
+      <path d="M0.5 40 L18.4 7.2 Q22 0.5 30 0.5" fill="none" stroke={line} strokeWidth={1} />
     </svg>
   );
 }
@@ -49,11 +51,11 @@ export function FolderTabs<K extends string>({ tabs, value, onChange, theme, ari
     <div className={root} role="tablist" aria-label={ariaLabel}>
       <style>{`
         .${root} { display: flex; align-items: flex-end; overflow-x: auto; padding: 6px 16px 0; border-bottom: 3px solid ${t.text}; }
-        .${root} button { --tab-bg: ${t.gray.bg}; position: relative; z-index: 0; display: flex; flex-shrink: 0; padding: 0; border: 0; background: none; color: ${t.textSub}; cursor: pointer; filter: drop-shadow(0 -1px 3px rgba(0,0,0,0.14)); }
+        .${root} button { --tab-bg: color-mix(in srgb, ${t.text} 5%, ${t.cardbg}); position: relative; z-index: 0; display: flex; flex-shrink: 0; padding: 0; border: 0; background: none; color: ${t.textSub}; cursor: pointer; filter: drop-shadow(0 -1px 3px rgba(0,0,0,0.14)); }
         .${root} button + button { margin-left: -14px; }
         .${root} button:hover { color: ${t.text}; }
         .${root} button[aria-selected="true"] { --tab-bg: ${t.text}; z-index: 1; color: ${t.cardbg}; }
-        .${root} button > span { display: flex; align-items: center; height: ${HEIGHT}px; padding: 0 12px; background: var(--tab-bg); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+        .${root} button > span { display: flex; align-items: center; height: ${HEIGHT}px; padding: 0 12px; background: var(--tab-bg); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; box-sizing: border-box; border-top: 1px solid ${t.text}; }
         .${root} button:focus-visible { outline: none; }
         .${root} button:focus-visible > span { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
       `}</style>
@@ -70,9 +72,9 @@ export function FolderTabs<K extends string>({ tabs, value, onChange, theme, ari
             onClick={() => onChange(tab.id)}
             onKeyDown={e => onKeyDown(e, i)}
           >
-            <Cap />
+            <Cap line={t.text} />
             <span>{tab.label}</span>
-            <Cap flip />
+            <Cap line={t.text} flip />
           </button>
         );
       })}

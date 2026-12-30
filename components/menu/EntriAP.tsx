@@ -16,6 +16,8 @@ import ExcelReplicaBody from "@/components/apreplica"
 import EvaluasiReplicaBody from "@/components/features/evaluasi/evaluasireplica"
 import { Table, TableColumn } from "@/components/ui/Table";
 import { FolderTabs } from "@/components/ui/FolderTabs";
+import AnalisaBody, { saveAnalisaDraft } from "@/components/features/analisa/AnalisaBody";
+import type { AnalisaRecord } from "@/lib/utils/analisa";
 
 // ---------- Types ----------
 
@@ -287,12 +289,15 @@ useEffect(() => {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detail, setDetail] = useState<ActionPlanDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
-  const [detailPage, setDetailPage] = useState<"ap" | "evaluasi">("ap");
+  const [detailPage, setDetailPage] = useState<"ap" | "analisa" | "evaluasi">("ap");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<ActionPlanDetail>>({});
 
   const [deleteId, setDeleteId] = useState<number | null>(null);
+
+  const [analisaDraft, setAnalisaDraft] = useState<AnalisaRecord | null>(null);
+  const [analisaVersion, setAnalisaVersion] = useState(0); // naik setelah simpan -> AnalisaBody muat ulang
 
   const modalScrollRef = useRef<HTMLDivElement>(null);
 
@@ -392,6 +397,8 @@ const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
   const openDetail = async (id: number) => {
     setSelectedId(id);
     setDetailPage("ap");
+    setAnalisaDraft(null);
+    setSaveError(null);
     setLoadingDetail(true);
     try {
       const found = await apiFetchDetail(id);
@@ -408,6 +415,7 @@ const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSelectedId(null);
     setDetail(null);
     setEditForm({});
+    setAnalisaDraft(null);
     setSaveError(null);
     setDetailPage("ap");
   };
@@ -420,6 +428,11 @@ const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       const updated = await apiSaveDetail(selectedId, editForm);
       setDetail(updated);
       setEditForm(updated);
+      if (analisaDraft) {
+        await saveAnalisaDraft(selectedId, analisaDraft);
+        setAnalisaDraft(null);
+        setAnalisaVersion((v) => v + 1);
+      }
       await fetchList();
     } catch (err: any) {
       console.error("Gagal simpan:", err);
@@ -805,7 +818,7 @@ const sortedItems = [...items].sort((a, b) => {
       {selectedId && (
         <div
           className=" rounded-2xl overflow-hidden shadow-sm flex flex-col"
-          style={{ backgroundColor: t.contentBg, border: `1px solid ${t.border}`, minHeight: 'calc(100vh - 16px)' }}
+          style={{ backgroundColor: t.cardbg, border: `1px solid ${t.border}`, minHeight: 'calc(100vh - 16px)' }}
         >
           {/* Header */}
           <div
@@ -848,6 +861,7 @@ const sortedItems = [...items].sort((a, b) => {
                 onChange={setDetailPage}
                 tabs={[
                   { id: "ap", label: "Detail Program" },
+                  { id: "analisa", label: "Analisa"},
                   { id: "evaluasi", label: "Evaluasi" },
                 ]}
               />
@@ -868,6 +882,15 @@ const sortedItems = [...items].sort((a, b) => {
                   formatRupiah={formatRupiah}
                   modalScrollRef={modalScrollRef}
                   isMobile={isMobile}
+                />
+              ) : detailPage === "analisa" ? (
+                <AnalisaBody
+                  key={`${detail.id}-${analisaVersion}`}
+                  actionPlanId={detail.id}
+                  theme={theme}
+                  draft={analisaDraft}
+                  onDraftChange={setAnalisaDraft}
+                  saveError={saveError}
                 />
               ) : (
                 <EvaluasiReplicaBody
