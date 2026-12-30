@@ -1,8 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { formatAngka, parseAngka, isPlainColumn, isCurrencyColumn } from "@/lib/utils/formatAngka";
-import type { MekanismeSheet, MekanismeSubProgram } from "@/components/features/action-plan/ActionPlanMekanismeDetail";
+import { formatAngka, parseAngka, toNumber, isPlainColumn, isCurrencyColumn } from "@/lib/utils/formatAngka";
+import {
+  getCardColumns,
+  type MekanismeSheet,
+  type MekanismeSubProgram,
+} from "@/components/features/action-plan/ActionPlanMekanismeDetail";
 
 const C = {
   yellow: "#FFFF99",
@@ -35,9 +39,10 @@ const inputStyle: React.CSSProperties = {
 const mobileInputStyle: React.CSSProperties = {
   width: "100%",
   border: "1px solid #ccc",
-  borderRadius: 6,
-  padding: "7px 8px",
-  fontSize: 13,
+  borderRadius: 8,
+  padding: "9px 10px",
+  minHeight: 44,
+  fontSize: 16, // < 16px membuat iOS auto-zoom saat fokus
   outline: "none",
   background: "#fff",
 };
@@ -91,6 +96,18 @@ function SectionBar({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
+
+const tapButton: React.CSSProperties = {
+  minHeight: 44,
+  border: `1px solid ${C.border}`,
+  borderRadius: 8,
+  background: C.white,
+  color: C.text,
+  fontSize: 13,
+  fontWeight: 700,
+  cursor: "pointer",
+  touchAction: "manipulation",
+};
 
 function AddRowButton({ onClick, label = "+ Tambah Baris" }: { onClick: () => void; label?: string }) {
   return (
@@ -174,22 +191,25 @@ function CurrencyCellInput({
     <div
       style={
         mobile
-          ? { display: "flex", alignItems: "center", border: "1px solid #ccc", borderRadius: 6, padding: "0 8px", background: "#fff" }
+          ? { display: "flex", alignItems: "center", border: "1px solid #ccc", borderRadius: 8, padding: "0 10px", minHeight: 44, background: "#fff" }
           : { display: "flex", alignItems: "center", padding: "0 8px" }
       }
     >
       <span style={{ fontSize: 13, whiteSpace: "nowrap", marginRight: 6, color: mobile ? "#666" : undefined }}>Rp</span>
       <input
         type="text"
+        inputMode="numeric"
         value={display}
         onChange={(e) => onChange(e.target.value.replace(/[^\d]/g, ""))}
         style={{
           flex: 1,
+          minWidth: 0,
+          width: "100%",
           border: "none",
           outline: "none",
           background: "transparent",
-          padding: mobile ? "7px 0" : "4px 0",
-          fontSize: 13,
+          padding: mobile ? "9px 0" : "4px 0",
+          fontSize: mobile ? 16 : 13,
           textAlign: "right",
           fontWeight: bold ? 700 : 400,
         }}
@@ -204,29 +224,36 @@ function NumberCellInput({
   onChange,
   plain,
   style,
+  numeric,
+  multiline,
 }: {
   value: Cell;
   onChange: (v: Cell) => void;
   plain?: boolean;
   style: React.CSSProperties;
+  numeric?: boolean;
+  multiline?: boolean;
 }) {
   // draft dipakai selama fokus supaya koma desimal yang sedang diketik tidak hilang
   const [draft, setDraft] = useState<string | null>(null);
   const raw = String(value ?? "");
   const shown = plain || raw === "" ? raw : formatAngka(value);
 
-  return (
-    <input
-      value={draft ?? shown}
-      onFocus={() => setDraft(shown)}
-      onBlur={() => setDraft(null)}
-      onChange={(e) => {
-        setDraft(e.target.value);
-        onChange(plain ? e.target.value : parseAngka(e.target.value));
-      }}
-      style={style}
-    />
-  );
+  const props = {
+    value: draft ?? shown,
+    onFocus: () => setDraft(shown),
+    onBlur: () => setDraft(null),
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      setDraft(e.target.value);
+      onChange(plain ? e.target.value : parseAngka(e.target.value));
+    },
+  };
+
+  if (multiline) {
+    const lines = Math.max(1, Math.ceil((draft ?? shown).length / 32));
+    return <textarea {...props} rows={lines} style={{ ...style, display: "block", resize: "vertical", fontFamily: "inherit" }} />;
+  }
+  return <input {...props} inputMode={numeric ? "decimal" : undefined} style={style} />;
 }
 
 type ColumnActions = {
@@ -236,8 +263,27 @@ type ColumnActions = {
 };
 
 // ============================================================
-// MOBILE: header-kolom editor (dinamis) + row cards + total card
+// MOBILE: atur kolom (bisa dilipat) + kartu per baris + kartu total
 // ============================================================
+const isFilled = (v: unknown) => String(v ?? "").trim() !== "";
+
+/** Kolom angka = semua isinya angka. Dipakai untuk keyboard angka & layout 2 kolom. */
+function isNumericColumn(rows: Cell[][], col: number): boolean {
+  const filled = rows.map((r) => r[col]).filter(isFilled);
+  return filled.length > 0 && filled.every((v) => toNumber(v) !== null);
+}
+
+function MobileField({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
+  return (
+    <label style={{ display: "block", minWidth: 0, gridColumn: wide ? "1 / -1" : undefined }}>
+      <span style={{ display: "block", fontSize: 11, color: "#555", fontWeight: 700, marginBottom: 3 }}>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+const fieldGrid: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, padding: 10 };
+
 function MobileHeaderEditor({
   headerKolom,
   colCount,
@@ -250,20 +296,46 @@ function MobileHeaderEditor({
   colCount: number;
   onChangeHeader: (colIdx: number, value: string) => void;
 } & ColumnActions) {
+  const [open, setOpen] = useState(false);
+  const action = (symbol: string, title: string, onClick: () => void, disabled = false, color = C.text) => (
+    <button
+      type="button"
+      title={title}
+      aria-label={title}
+      onClick={onClick}
+      disabled={disabled}
+      style={{ ...tapButton, minHeight: 38, flex: 1, fontSize: 16, color, opacity: disabled ? 0.3 : 1 }}
+    >
+      {symbol}
+    </button>
+  );
+
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "8px", background: "#FAFAFA", borderBottom: `1px solid ${C.border}` }}>
-      {Array.from({ length: colCount }).map((_, i) => (
-        <div key={i} style={{ flex: "1 1 130px", minWidth: 120 }}>
-          <label style={{ display: "block", fontSize: 10, color: "#666", marginBottom: 2, fontWeight: 700 }}>Kolom {i + 1}</label>
-          <input
-            value={headerKolom[i] ?? ""}
-            onChange={(e) => onChangeHeader(i, e.target.value)}
-            style={{ ...mobileInputStyle, fontSize: 12, fontWeight: 600, padding: "5px 6px" }}
-            placeholder="-"
-          />
-          <ColumnToolbar index={i} colCount={colCount} onInsert={onInsertColumn} onRemove={onRemoveColumn} onMove={onMoveColumn} />
+    <div>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...tapButton, width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 12px" }}>
+        <span>Atur kolom ({colCount})</span>
+        <span aria-hidden>{open ? "▲" : "▼"}</span>
+      </button>
+      {open && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: 10, marginTop: 6, border: `1px solid ${C.border}`, borderRadius: 8, background: "#FAFAFA" }}>
+          {Array.from({ length: colCount }).map((_, i) => (
+            <div key={i}>
+              <MobileField label={`Kolom ${i + 1}`}>
+                <input value={headerKolom[i] ?? ""} onChange={(e) => onChangeHeader(i, e.target.value)} style={mobileInputStyle} placeholder="Nama kolom" />
+              </MobileField>
+              <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
+                {action("↑", "Naikkan kolom", () => onMoveColumn(i, i - 1), i === 0)}
+                {action("↓", "Turunkan kolom", () => onMoveColumn(i, i + 1), i === colCount - 1)}
+                {action("+", "Sisipkan kolom di bawahnya", () => onInsertColumn(i + 1))}
+                {action("×", "Hapus kolom", () => onRemoveColumn(i), colCount <= 1, C.red)}
+              </div>
+            </div>
+          ))}
+          <button type="button" onClick={() => onInsertColumn(colCount)} style={{ ...tapButton, background: C.green }}>
+            + Tambah Kolom
+          </button>
         </div>
-      ))}
+      )}
     </div>
   );
 }
@@ -275,6 +347,7 @@ function MobileRowCards({
   currencyCols,
   onChangeCell,
   onRemoveRow,
+  onAddRow,
   formatRupiah,
 }: {
   rows: (string | number | null)[][];
@@ -283,44 +356,94 @@ function MobileRowCards({
   currencyCols: boolean[];
   onChangeCell: (rowIdx: number, colIdx: number, value: Cell) => void;
   onRemoveRow: (rowIdx: number) => void;
+  onAddRow: () => void;
   formatRupiah?: (v: number) => string;
 }) {
-  if (!rows.length) {
-    return <div style={{ padding: "12px 8px", fontSize: 13, color: "#888", textAlign: "center" }}>Belum ada baris.</div>;
-  }
+  // tabel pendek langsung terbuka, tabel panjang diringkas supaya gampang dicari
+  const [open, setOpen] = useState<boolean[]>(() => rows.map(() => rows.length <= 2));
+  const { no, title } = getCardColumns(headerKolom, rows, colCount);
+  const numericCols = Array.from({ length: colCount }, (_, i) => currencyCols[i] || isNumericColumn(rows, i));
+
+  const toggle = (ri: number) => setOpen((prev) => { const next = [...prev]; next[ri] = !next[ri]; return next; });
+
+  const remove = (ri: number) => {
+    if (rows[ri].some(isFilled) && !window.confirm(`Hapus baris ${ri + 1} beserta isinya?`)) return;
+    setOpen((prev) => rows.map((_, i) => !!prev[i]).filter((_, i) => i !== ri));
+    onRemoveRow(ri);
+  };
+
+  const add = () => {
+    setOpen((prev) => [...rows.map((_, i) => !!prev[i]), true]);
+    onAddRow();
+  };
+
+  /** Ringkasan saat kartu tertutup: angka rupiah terakhir (biasanya totalnya). */
+  const summary = (row: Cell[]) => {
+    for (let ci = colCount - 1; ci >= 0; ci--) {
+      const n = toNumber(row[ci]);
+      if (currencyCols[ci] && n !== null) return formatRupiah ? formatRupiah(n) : formatAngka(n);
+    }
+    return null;
+  };
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: 8 }}>
-      {rows.map((row, ri) => (
-        <div key={ri} style={{ border: `1px solid ${C.greenBorder}`, borderRadius: 8, overflow: "hidden", background: "#fff" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: C.green, padding: "6px 10px", fontSize: 12, fontWeight: 700 }}>
-            <span>Baris {ri + 1}</span>
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {!rows.length && <div style={{ padding: 12, fontSize: 13, color: "#888", textAlign: "center" }}>Belum ada baris.</div>}
+      {rows.map((row, ri) => {
+        const isOpen = !!open[ri];
+        const sum = summary(row);
+        return (
+          <div key={ri} style={{ border: `1px solid ${C.border}`, borderRadius: 8, overflow: "hidden", background: "#fff" }}>
             <button
               type="button"
-              onClick={() => onRemoveRow(ri)}
-              title="Hapus baris"
-              style={{ border: "none", background: "transparent", color: C.red, fontWeight: 700, fontSize: 16, cursor: "pointer", padding: 2 }}
+              aria-expanded={isOpen}
+              onClick={() => toggle(ri)}
+              style={{ width: "100%", minHeight: 48, display: "flex", alignItems: "center", gap: 8, background: C.green, border: "none", padding: "6px 10px", textAlign: "left", color: C.text, cursor: "pointer" }}
             >
-              ×
-            </button>
-          </div>
-          <div style={{ padding: "8px 10px", display: "flex", flexDirection: "column", gap: 6 }}>
-            {Array.from({ length: colCount }).map((_, ci) => (
-              <div key={ci} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: 11, color: "#666", fontWeight: 600, whiteSpace: "nowrap" }}>
-                  {headerKolom[ci] || `Kolom ${ci + 1}`}
+              <span style={{ flexShrink: 0, minWidth: 24, height: 24, borderRadius: 12, background: C.blackBar, color: C.white, fontSize: 11, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                {no >= 0 && isFilled(row[no]) ? String(row[no]) : ri + 1}
+              </span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: 14, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {title >= 0 && isFilled(row[title]) ? String(row[title]) : `Baris ${ri + 1}`}
                 </span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  {currencyCols[ci] ? (
-                    <CurrencyCellInput value={row[ci] ?? ""} onChange={(v) => onChangeCell(ri, ci, v)} formatRupiah={formatRupiah} mobile />
-                  ) : (
-                    <NumberCellInput value={row[ci]} onChange={(v) => onChangeCell(ri, ci, v)} plain={isPlainColumn(headerKolom[ci])} style={mobileInputStyle} />
-                  )}
+                {!isOpen && sum && <span style={{ display: "block", fontSize: 12, color: "#444" }}>{sum}</span>}
+              </span>
+              <span aria-hidden style={{ fontSize: 11 }}>{isOpen ? "▲" : "▼"}</span>
+            </button>
+            {isOpen && (
+              <div style={{ borderTop: `1px solid ${C.border}` }}>
+                <div style={fieldGrid}>
+                  {Array.from({ length: colCount }).map((_, ci) => (
+                    <MobileField key={ci} label={headerKolom[ci] || `Kolom ${ci + 1}`} wide={!numericCols[ci] && !isPlainColumn(headerKolom[ci])}>
+                      {currencyCols[ci] ? (
+                        <CurrencyCellInput value={row[ci] ?? ""} onChange={(v) => onChangeCell(ri, ci, v)} formatRupiah={formatRupiah} mobile />
+                      ) : (
+                        <NumberCellInput
+                          value={row[ci]}
+                          onChange={(v) => onChangeCell(ri, ci, v)}
+                          plain={isPlainColumn(headerKolom[ci])}
+                          numeric={numericCols[ci]}
+                          multiline={!numericCols[ci] && !isPlainColumn(headerKolom[ci])}
+                          style={mobileInputStyle}
+                        />
+                      )}
+                    </MobileField>
+                  ))}
+                </div>
+                <div style={{ padding: "0 10px 10px", textAlign: "right" }}>
+                  <button type="button" onClick={() => remove(ri)} style={{ ...tapButton, minHeight: 38, color: C.red, padding: "0 14px" }}>
+                    Hapus baris
+                  </button>
                 </div>
               </div>
-            ))}
+            )}
           </div>
-        </div>
-      ))}
+        );
+      })}
+      <button type="button" onClick={add} style={{ ...tapButton, background: C.green }}>
+        + Tambah Baris
+      </button>
     </div>
   );
 }
@@ -342,27 +465,22 @@ function MobileTotalCard({
 }) {
   if (!totalRow.length) return null;
   return (
-    <div style={{ margin: "0 8px 8px", border: `1px solid ${C.greenBorder}`, borderRadius: 8, overflow: "hidden" }}>
-      <div style={{ background: C.totalRow, padding: "6px 10px", fontSize: 12, fontWeight: 700 }}>TOTAL</div>
-      <div style={{ padding: "8px 10px", display: "flex", flexDirection: "column", gap: 6, background: C.yellow }}>
+    <div style={{ border: `1px solid ${C.border}`, borderRadius: 8, overflow: "hidden", background: C.yellow }}>
+      <div style={{ padding: "8px 10px", fontSize: 13, fontWeight: 700, borderBottom: `1px solid ${C.border}` }}>TOTAL</div>
+      <div style={fieldGrid}>
         {Array.from({ length: colCount }).map((_, ci) => (
-          <div key={ci} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: 11, color: "#555", fontWeight: 700, whiteSpace: "nowrap" }}>
-              {headerKolom[ci] || `Kolom ${ci + 1}`}
-            </span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              {currencyCols[ci] ? (
-                <CurrencyCellInput value={totalRow[ci] ?? ""} onChange={(v) => onChangeTotal(ci, v)} formatRupiah={formatRupiah} bold mobile />
-              ) : (
-                <NumberCellInput
-                  value={totalRow[ci]}
-                  onChange={(v) => onChangeTotal(ci, v)}
-                  plain={isPlainColumn(headerKolom[ci])}
-                  style={{ ...mobileInputStyle, fontWeight: 700, background: "transparent", border: "1px solid rgba(0,0,0,0.2)" }}
-                />
-              )}
-            </div>
-          </div>
+          <MobileField key={ci} label={headerKolom[ci] || `Kolom ${ci + 1}`} wide={currencyCols[ci]}>
+            {currencyCols[ci] ? (
+              <CurrencyCellInput value={totalRow[ci] ?? ""} onChange={(v) => onChangeTotal(ci, v)} formatRupiah={formatRupiah} bold mobile />
+            ) : (
+              <NumberCellInput
+                value={totalRow[ci]}
+                onChange={(v) => onChangeTotal(ci, v)}
+                plain={isPlainColumn(headerKolom[ci])}
+                style={{ ...mobileInputStyle, fontWeight: 700 }}
+              />
+            )}
+          </MobileField>
         ))}
       </div>
     </div>
@@ -396,16 +514,9 @@ function EditableMiniTable({
   const currencyCols = Array.from({ length: colCount }).map((_, i) => isCurrencyColumn(sub.headerKolom[i]));
   const columnActions = { onInsertColumn, onRemoveColumn, onMoveColumn };
 
-  const buttons = (
-    <div style={{ display: "flex", flexWrap: "wrap" }}>
-      <AddRowButton onClick={onAddRow} />
-      <AddRowButton onClick={() => onInsertColumn(colCount)} label="+ Tambah Kolom" />
-    </div>
-  );
-
   if (isMobile) {
     return (
-      <div style={{ border: `1px solid ${C.border}`, borderRadius: 8, overflow: "hidden", margin: "0 0 4px" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "8px 0" }}>
         <MobileHeaderEditor headerKolom={sub.headerKolom} colCount={colCount} onChangeHeader={onChangeHeader} {...columnActions} />
         <MobileRowCards
           rows={sub.rows}
@@ -414,6 +525,7 @@ function EditableMiniTable({
           currencyCols={currencyCols}
           onChangeCell={onChangeCell}
           onRemoveRow={onRemoveRow}
+          onAddRow={onAddRow}
           formatRupiah={formatRupiah}
         />
         {sub.totalRow && sub.totalRow.length > 0 && (
@@ -426,7 +538,6 @@ function EditableMiniTable({
             formatRupiah={formatRupiah}
           />
         )}
-        {buttons}
       </div>
     );
   }
@@ -535,30 +646,46 @@ function EditableNotesList({
   isMobile?: boolean;
 }) {
   return (
-    <div style={{ padding: "8px 8px 4px", fontSize: 12 }}>
+    <div style={{ padding: isMobile ? "4px 0" : "8px 8px 4px", fontSize: isMobile ? 13 : 12 }}>
       <div style={{ fontWeight: 700, marginBottom: 4 }}>Note :</div>
       {notes.map((n, i) => (
-        <div key={i} style={{ display: "flex", alignItems: "center", gap: 4, marginBottom: 4 }}>
-          <span style={{ width: 18 }}>{i + 1}.</span>
-          <input
-            value={n}
-            onChange={(e) => onChangeNote(i, e.target.value)}
-            style={
-              isMobile
-                ? { flex: 1, border: "1px solid #ccc", borderRadius: 6, outline: "none", padding: "6px 8px", fontSize: 12 }
-                : { flex: 1, border: `1px dotted ${C.border}`, outline: "none", padding: "3px 6px", fontSize: 12 }
-            }
-          />
+        <div key={i} style={{ display: "flex", alignItems: isMobile ? "flex-start" : "center", gap: isMobile ? 6 : 4, marginBottom: isMobile ? 8 : 4 }}>
+          <span style={{ width: 18, paddingTop: isMobile ? 13 : 0 }}>{i + 1}.</span>
+          {isMobile ? (
+            <textarea
+              value={n}
+              onChange={(e) => onChangeNote(i, e.target.value)}
+              rows={Math.max(1, Math.ceil(n.length / 28))}
+              style={{ ...mobileInputStyle, flex: 1, minWidth: 0, resize: "vertical", fontFamily: "inherit" }}
+            />
+          ) : (
+            <input
+              value={n}
+              onChange={(e) => onChangeNote(i, e.target.value)}
+              style={{ flex: 1, border: `1px dotted ${C.border}`, outline: "none", padding: "3px 6px", fontSize: 12 }}
+            />
+          )}
           <button
             type="button"
+            aria-label="Hapus note"
             onClick={() => onRemoveNote(i)}
-            style={{ border: "none", background: "transparent", color: C.red, cursor: "pointer", fontWeight: 700 }}
+            style={
+              isMobile
+                ? { ...tapButton, width: 44, flexShrink: 0, color: C.red, fontSize: 16 }
+                : { border: "none", background: "transparent", color: C.red, cursor: "pointer", fontWeight: 700 }
+            }
           >
             ×
           </button>
         </div>
       ))}
-      <AddRowButton onClick={onAddNote} label="+ Tambah Note" />
+      {isMobile ? (
+        <button type="button" onClick={onAddNote} style={{ ...tapButton, width: "100%" }}>
+          + Tambah Note
+        </button>
+      ) : (
+        <AddRowButton onClick={onAddNote} label="+ Tambah Note" />
+      )}
     </div>
   );
 }
@@ -608,7 +735,7 @@ export default function ActionPlanMekanismeDetailEdit({
             <input
               value={sub.judul}
               onChange={(e) => updateSub(si, (s) => ({ ...s, judul: e.target.value }))}
-              style={{ ...inputStyle, color: C.white, fontWeight: 700, fontSize: 13 }}
+              style={{ ...inputStyle, color: C.white, fontWeight: 700, fontSize: isMobile ? 16 : 13 }}
             />
           </SectionBar>
 
